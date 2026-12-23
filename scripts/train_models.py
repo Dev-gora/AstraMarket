@@ -1,7 +1,7 @@
-"""Train and evaluate stock and crypto models on stored history (chronological split).
+"""Train and evaluate Indian stock models on stored history (chronological split).
 
 Usage:
-    python scripts/train_models.py [--markets IN_STOCK,CRYPTO] [--horizons 1,5,20] [--algorithm auto|logistic]
+    python scripts/train_models.py [--markets IN_STOCK] [--horizons 1,5,20] [--algorithm auto|logistic]
 """
 
 from __future__ import annotations
@@ -20,8 +20,8 @@ from app.services import model_service  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Train Financer forecasting models.")
-    parser.add_argument("--markets", default="IN_STOCK,CRYPTO")
+    parser = argparse.ArgumentParser(description="Train AstraMarket forecasting models.")
+    parser.add_argument("--markets", default="IN_STOCK")
     parser.add_argument("--horizons", default="1,5,20")
     parser.add_argument("--algorithm", default="auto", choices=["auto", "logistic", "xgboost"])
     args = parser.parse_args()

@@ -30,7 +30,7 @@ def run_replay(
     start_date: str = DEFAULT_START,
     end_date: str | None = None,
     step_bars: int = 5,
-    markets: tuple[str, ...] = ("IN_STOCK", "CRYPTO"),
+    markets: tuple[str, ...] = ("IN_STOCK",),
     horizons: tuple[int, ...] = (5,),
     limit_instruments: int | None = None,
     progress: Callable[[dict[str, Any]], None] | None = None,

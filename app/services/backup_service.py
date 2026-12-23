@@ -22,13 +22,13 @@ from ..adapters.database import Database
 BACKUP_FORMAT = "financer-backup-v1"
 ALLOWED_ENTRIES = ("manifest.json", "README.txt", "db.sqlite")
 README_TEXT = (
-    "Financer backup archive\n"
+    "AstraMarket backup archive\n"
     "========================\n"
-    "This archive holds your local Financer database.\n"
+    "This archive holds your local AstraMarket database.\n"
     "Market data in it was downloaded from public sources. It is for your personal use only.\n"
     "Do not redistribute market data.\n"
     "No API keys or passwords are inside this archive.\n"
-    "Restore it only into a trusted copy of Financer.\n"
+    "Restore it only into a trusted copy of AstraMarket.\n"
     "This is a learning tool, not investment advice.\n"
 )
 

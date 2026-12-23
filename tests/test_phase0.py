@@ -268,7 +268,7 @@ def test_python_m_app_version_prints_version_and_data_folder(tmp_path: Path) -> 
         errors="replace",
     )
     assert result.returncode == 0, result.stderr
-    assert "Financer 0.1.0" in result.stdout
+    assert "AstraMarket 0.1.0" in result.stdout
     assert str(tmp_path) in result.stdout
 
 

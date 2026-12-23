@@ -107,7 +107,7 @@ def train_all(
     db: Any,
     settings: dict[str, Any] | None = None,
     *,
-    markets: tuple[str, ...] = ("IN_STOCK", "CRYPTO"),
+    markets: tuple[str, ...] = ("IN_STOCK",),
     horizons: tuple[int, ...] = HORIZONS,
     algorithm: str = "auto",
     progress: Callable[[dict[str, Any]], None] | None = None,

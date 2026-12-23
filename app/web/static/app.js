@@ -98,30 +98,19 @@
       el.style.width = (isNaN(n) ? 0 : Math.max(0, Math.min(100, n))) + "%";
     });
   }
-  function setView(html) { $("view").innerHTML = html; applyBars($("view")); }
+  let viewPrefix = "";
+  function setView(html) { $("view").innerHTML = viewPrefix + html; viewPrefix = ""; applyBars($("view")); }
 
   // ------------------------------------------------------------------ navigation
   const NAV = [
-    { group: "Overview", items: [["dashboard", "Dashboard", "Home"]] },
-    { group: "Invest", items: [
-      ["picks", "AI Stock Picks", "Picks"],
-      ["markets", "Indian Markets", "Markets"], ["stocks", "All Stocks", "Stocks"], ["etfs", "ETFs", "ETFs"],
-      ["funds", "Mutual Funds", "Funds"], ["indices", "Indices", "Indices"], ["crypto", "Cryptocurrency", "Crypto"],
-      ["ipo", "IPO & New Listings", "IPO"], ["watchlists", "Watchlists", "Lists"],
-      ["portfolio", "Portfolio / Holdings", "Portfolio"],
+    { group: "AstraMarket", items: [
+      ["today", "Today", "Today"],
+      ["stocks", "Stocks", "Stocks"],
+      ["intraday", "Intraday and F&O", "F&O"],
+      ["portfolio", "My Portfolio", "Portfolio"],
+      ["learn", "Learn and Practice", "Learn"],
     ] },
-    { group: "Discover", items: [
-      ["movers", "Gainers, Losers & Trending", "Movers"], ["dividends", "Dividend Stocks", "Div"], ["high-growth", "High-Growth Companies", "Growth"],
-      ["value", "Value Stocks", "Value"], ["compare", "Compare Stocks", "Compare"], ["coverage", "Data Sources & Coverage", "Data"],
-    ] },
-    { group: "Research", items: [
-      ["ai", "AI Intelligence", "AI"], ["pick-performance", "Pick Performance", "Track"], ["screener", "Market Screener", "Screener"], ["sectors", "Sector Analysis", "Sectors"],
-      ["lab", "Market Lab", "Lab"], ["news", "News & Sentiment", "News"],
-    ] },
-    { group: "Trading & Models", items: [
-      ["paper", "Paper Trading", "Paper"], ["predictions", "Prediction History", "History"], ["models", "Model Performance", "Models"],
-    ] },
-    { group: "System", items: [["settings", "Settings & Profile", "Settings"]] },
+    { group: "More", items: [["settings", "Settings", "Settings"]] },
   ];
 
   function renderNav(active) {
@@ -130,7 +119,7 @@
       html += '<div class="group">' + esc(g.group) + "</div>";
       g.items.forEach((it) => {
         const href = "#/" + it[0];
-        const isActive = active === it[0] || (active === "pick" && it[0] === "picks");
+        const isActive = active === it[0];
         html += '<a href="' + href + '" class="' + (isActive ? "active" : "") + '"><span class="ico">' + esc(it[2].slice(0, 1)) + "</span>" + esc(it[1]) + "</a>";
       });
     });
@@ -286,8 +275,6 @@
     train: { path: "/api/models/train", body: {}, label: (r) => "Training done: " + r.runs.filter((x) => x.promotion && x.promotion.promote).length + " model(s) promoted out of " + r.runs.length + "." },
     replay: { path: "/api/replay/run", body: {}, label: (r) => "Replay " + r.status + ": " + (r.summary ? r.summary.rows + " forecasts scored, hit rate " + r.summary.hit_rate_pct + "%" : "") },
     picksRefresh: { path: "/api/picks/refresh", body: { run_scan: true }, label: (r) => r.status === "DONE" ? ("Picks refreshed: BUY " + r.counts.buys + ", WATCH " + r.counts.watches + ", AVOID " + r.counts.avoids + ". New " + r.counts.new_picks + ", kept " + r.counts.kept_picks + ", superseded " + r.counts.superseded + ", closed " + r.counts.closed + ".") : ("Picks refresh " + r.status + (r.error ? ": " + r.error : "")) },
-    fundsRefresh: { path: "/api/mutual-funds/refresh", body: {}, label: (r) => "Loaded " + r.schemes + " open-ended schemes from AMFI. NAV date " + r.nav_date + "." },
-    ipoRefresh: { path: "/api/ipos/refresh", body: {}, label: (r) => "Loaded " + r.issues + " current or upcoming IPOs from NSE." },
   };
 
   document.addEventListener("click", async (ev) => {
@@ -429,23 +416,17 @@
       } else if (kind === "discover") {
         const qs = new URLSearchParams();
         Object.keys(data).forEach((k) => { if (data[k] !== "" && data[k] !== undefined) qs.set(k, data[k]); });
-        const viewKey = form.dataset.view || "stocks";
-        const routePath = { stocks: "stocks", etfs: "etfs", indices: "indices", crypto: "crypto" }[viewKey] || (viewKey + (viewKey === "movers" ? "" : ""));
-        const base = viewKey === "most_active" ? "movers" : routePath;
-        if (viewKey === "most_active") qs.set("tab", "most_active");
-        location.hash = "#/" + base + (qs.toString() ? "?" + qs.toString() : "");
-      } else if (kind === "funds") {
-        const qs = new URLSearchParams();
-        Object.keys(data).forEach((k) => { if (data[k] !== "" && data[k] !== undefined) qs.set(k, data[k]); });
-        location.hash = "#/funds" + (qs.toString() ? "?" + qs.toString() : "");
+        location.hash = "#/stocks" + (qs.toString() ? "?" + qs.toString() : "");
+      } else if (kind === "searchpage") {
+        location.hash = "#/search?q=" + encodeURIComponent(data.q || "");
       } else if (kind === "screener") {
         const qs = new URLSearchParams();
         Object.keys(data).forEach((k) => { if (data[k] !== "" && data[k] !== undefined) qs.set(k, data[k]); });
-        location.hash = "#/screener?" + qs.toString();
+        location.hash = "#/stocks/screener" + (qs.toString() ? "?" + qs.toString() : "");
       } else if (kind === "picks") {
         const qs = new URLSearchParams();
         Object.keys(data).forEach((k) => { if (data[k] !== "" && data[k] !== undefined) qs.set(k, data[k]); });
-        location.hash = "#/picks" + (qs.toString() ? "?" + qs.toString() : "");
+        location.hash = "#/today/picks" + (qs.toString() ? "?" + qs.toString() : "");
       } else if (kind === "news-refresh") {
         msg("newsRefreshMsg", "Fetching headlines...");
         const r = await api("/api/news/refresh", { method: "POST", body: { instrument_id: data.instrument_id, limit: 10 } });
@@ -494,7 +475,7 @@
       }
       html += '<div class="search-group"><div class="search-group-title">Quick links</div><div class="search-links">' + suggestCache.quick_links.map((q) => '<a class="chip" href="' + esc(q.href) + '" data-recent="1" data-label="' + esc(q.label) + '">' + esc(q.label) + "</a>").join("") + "</div></div>";
     } catch (e) { /* suggestions are optional */ }
-    showSearchBox(html || '<div class="empty pad10">Type a stock name, symbol, sector, fund or page. Try "TCS", "bank" or "dividend".</div>');
+    showSearchBox(html || '<div class="empty pad10">Type a stock name, symbol, sector or page. Try "TCS" or "bank".</div>');
   }
   $("globalSearch").addEventListener("input", () => {
     clearTimeout(searchTimer);
@@ -507,7 +488,7 @@
         const data = await api("/api/search?q=" + encodeURIComponent(q));
         if (seq !== searchSeq) return;
         if (!data.groups.length) {
-          showSearchBox('<div class="empty pad10">No match in stored data. You can still open <a href="#/stocks">all stocks</a> or <a href="#/funds">mutual funds</a>.</div>');
+          showSearchBox('<div class="empty pad10">No match in stored data. You can still open <a href="#/stocks">all stocks</a>.</div>');
           return;
         }
         let html = "";
@@ -547,13 +528,12 @@
     } catch (e) { /* ignore */ }
   }
 
-  async function viewDashboard() {
-    const d = await api("/api/dashboard");
+  async function viewToday() {
+    const [d, mov, regime] = await Promise.all([api("/api/dashboard"), api("/api/market/movers"), api("/api/market/regime")]);
     const m = d.markets || {};
     const idx = (m.index && m.index.index) || {};
     const inr = (d.portfolio && d.portfolio.INR) || null;
-    const usdt = (d.portfolio && d.portfolio.USDT) || null;
-    let html = '<div class="card hero"><h2>Your investment workspace</h2><p>Discover assets, read clear AI views, track holdings and test ideas with paper money. Real market data, honest limits.</p>' +
+    let html = '<div class="card hero"><h2>How the market is today</h2><p>See what moved, which stocks look strong or weak, and why. Prices are stored end-of-day bars, not live quotes. All trades here are simulated.</p>' +
       '<div class="row mt10">' +
       '<button data-action="update" data-msg="actionMsg" data-reload="no">Update market data</button>' +
       '<button data-action="scan" data-msg="actionMsg" data-reload="no">Run AI scan</button>' +
@@ -564,7 +544,7 @@
     // AI Stock Picks: prominent discovery block on the home screen.
     const pk = d.picks || {};
     const pkr = pk.run || {};
-    html += '<div class="card pick-hero"><div class="card-head"><h2>AI Stock Picks</h2><div class="row"><button data-action="picksRefresh" data-msg="picksMsg" data-reload="no">Refresh picks</button><a href="#/picks">Open AI Stock Picks</a><a href="#/pick-performance">Performance tracker</a></div></div><div class="msg" id="picksMsg"></div>';
+    html += '<div class="card pick-hero"><div class="card-head"><h2>AI Stock Picks</h2><div class="row"><button data-action="picksRefresh" data-msg="picksMsg" data-reload="no">Refresh picks</button><a href="#/today/picks">Open AI Stock Picks</a><a href="#/stocks/performance">Track record</a></div></div><div class="msg" id="picksMsg"></div>';
     if (!pk.available) {
       html += '<div class="empty">' + esc(pk.message || "No stock picks yet. Press Refresh picks to run the daily scan.") + '</div>';
     } else {
@@ -602,7 +582,7 @@
 
     html += '<div class="grid cols-2"><div class="stack">';
     // AI insights
-    html += '<div class="card"><div class="card-head"><h2>AI insights today</h2><a href="#/ai">See all</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>AI views today</h2></div>';
     if (!d.ai_insights.length) html += '<div class="empty">No recommendations saved yet. Run an AI scan after updating data.</div>';
     else {
       html += table(["Asset", "AI view", "Score", "Confidence"], d.ai_insights.slice(0, 7).map((r) => [
@@ -611,19 +591,19 @@
     }
     html += "</div>";
     // Movers
-    html += '<div class="card"><div class="card-head"><h2>Top gainers and losers</h2><a href="#/markets">Market overview</a></div><div class="grid cols-2">';
+    html += '<div class="card"><div class="card-head"><h2>Top gainers and losers</h2><a href="#/stocks/screener">Screener</a></div><div class="grid cols-2">';
     [["Top gainers", m.movers ? m.movers.top_gainers.slice(0, 5) : []], ["Top losers", m.movers ? m.movers.top_losers.slice(0, 5) : []]].forEach((pair) => {
       html += "<div><h3>" + pair[0] + "</h3>" + table(["Asset", "Price", "Day"], pair[1].map((r) => [assetLink(r.id, r.symbol), esc(price(r.price)), pctSpan(r.change_pct)]), [1, 2]) + "</div>";
     });
     html += "</div></div>";
     // Watchlist
-    html += '<div class="card"><div class="card-head"><h2>Watchlist</h2><a href="#/watchlists">Manage</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Watchlist</h2><a href="#/stocks/watchlists">Manage</a></div>';
     html += d.watchlist.items.length ? table(["Asset", "Price", "Day", "AI view"], d.watchlist.items.map((r) => [assetLink(r.id, r.symbol, r.name), esc(price(r.price)), pctSpan(r.change_pct), chip(r.label)]), [1, 2]) : '<div class="empty">Your watchlist is empty. Add assets from any list or asset page.</div>';
     html += "</div>";
     html += "</div><div class=\"stack\">";
     // Portfolio brief
     html += '<div class="card"><div class="card-head"><h2>Portfolio health</h2><a href="#/portfolio">Open portfolio</a></div>';
-    [["INR", inr], ["USDT", usdt]].forEach((pair) => {
+    [["INR", inr]].forEach((pair) => {
       const b = pair[1];
       if (!b) return;
       html += "<p><strong>" + pair[0] + ":</strong> " + esc(b.health.summary) + "</p>";
@@ -636,11 +616,11 @@
     if (!inr || !inr.holdings_count) html += '<p class="muted small">Add your real holdings in Portfolio to see allocation, risk and holding actions.</p>';
     html += "</div>";
     // Sectors
-    html += '<div class="card"><div class="card-head"><h2>Sector performance</h2><a href="#/sectors">Sector analysis</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Leading and lagging sectors</h2></div>';
     html += table(["Sector", "Day", "1M", "Count"], (m.sectors || []).slice(0, 6).map((s) => [esc(s.sector), pctSpan(s.change_1d_pct), pctSpan(s.return_1m_pct), esc(String(s.count))]), [1, 2, 3]);
     html += "</div>";
     // Models
-    html += '<div class="card"><div class="card-head"><h2>Forecasting models</h2><a href="#/models">Model performance</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Forecasting models</h2><a href="#/settings/advanced/models">Advanced</a></div>';
     if (!d.models.active.length) html += '<div class="empty">No active model yet. Train models after the data update.</div>';
     else {
       html += "<ul class=\"clean small\">";
@@ -650,11 +630,14 @@
     if (d.models.replay) html += '<p class="small muted">Last replay: ' + esc(d.models.replay.rows) + " forecasts, hit rate " + esc(d.models.replay.hit_rate_pct) + "%, avg net " + esc(d.models.replay.avg_net_return_pct) + "%.</p>";
     html += "</div>";
     // News
-    html += '<div class="card"><div class="card-head"><h2>Latest news</h2><a href="#/news">News and sentiment</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Latest news</h2></div>';
     if (!d.news.length) html += '<div class="empty">No headlines stored yet. Open an asset page and press "Refresh news".</div>';
     else d.news.slice(0, 5).forEach((n) => { html += newsRow(n); });
     html += "</div>";
     html += "</div></div>";
+    html += '<div class="grid cols-2"><div class="card"><h2>Most traded stocks</h2>' + table(["Stock", "Price", "Day", "Vol vs usual"], (mov.volume_leaders || []).slice(0, 10).map((r) => [assetLink(r.id, r.symbol, r.name), esc(price(r.price)), pctSpan(r.change_pct), esc(r.volume_z === null || r.volume_z === undefined ? "-" : Number(r.volume_z).toFixed(1) + "x")]), [1, 2, 3]) + '</div>';
+    html += '<div class="card"><h2>Unusual volume</h2>' + ((mov.unusual_volume || []).length ? table(["Stock", "Price", "Day", "Vol vs usual"], mov.unusual_volume.slice(0, 10).map((r) => [assetLink(r.id, r.symbol, r.name), esc(price(r.price)), pctSpan(r.change_pct), esc(r.volume_z === null || r.volume_z === undefined ? "-" : Number(r.volume_z).toFixed(1) + "x")]), [1, 2, 3]) : '<div class="empty">No unusual volume today (z-score of 2 or more).</div>') + '</div></div>';
+    html += '<div class="card"><h2>Market state</h2>' + (regime.index ? '<div class="row">' + chip(regime.regime) + '<strong>' + esc(regime.text || "") + '</strong></div><div class="kv mt8"><span class="k">NIFTY 50 level</span><span class="v">' + esc(num(regime.index.price, 2)) + '</span><span class="k">Day change</span><span class="v">' + pctSpan(regime.index.change_pct) + '</span><span class="k">SMA 20 / 50 / 200</span><span class="v">' + esc(price(regime.index.sma20)) + " / " + esc(price(regime.index.sma50)) + " / " + esc(price(regime.index.sma200)) + '</span></div>' : '<div class="empty">Load index data with "Update market data".</div>') + '</div>';
     setView(html);
   }
 
@@ -663,59 +646,6 @@
       '<div class="small muted">' + esc(n.publisher || "Unknown source") + " | " + esc(daysAgo(n.published_at) || n.published_at || "") +
       (n.sentiment_label ? " | " + chip(n.sentiment_label) : "") +
       (n.symbol ? ' | <a href="#/asset/' + encodeURIComponent(n.instrument_id) + '">' + esc(n.symbol) + "</a>" : "") + "</div></div>";
-  }
-
-  async function viewMarkets() {
-    const d = await api("/api/dashboard");
-    const m = d.markets;
-    let html = '<div class="card-head"><h1>Indian Markets</h1><button data-action="update" data-msg="actionMsg">Update market data</button></div><div class="msg" id="actionMsg"></div>';
-    html += '<div class="card"><h2>Market regime</h2>';
-    if (m.index && m.index.index) {
-      html += '<div class="grid cols-4"><div class="stat"><div class="k">NIFTY 50</div><div class="v">' + esc(num(m.index.index.price, 2)) + '</div><div class="s">' + pctSpan(m.index.index.change_pct) + "</div></div>" +
-        '<div class="stat"><div class="k">Regime</div><div class="v">' + chip(m.index.regime) + '</div><div class="s">' + esc(m.index.text) + "</div></div>" +
-        '<div class="stat"><div class="k">1 year</div><div class="v">' + pctSpan(m.index.index.return_1y_pct) + '</div><div class="s">RSI ' + esc(m.index.index.rsi14 === null || m.index.index.rsi14 === undefined ? "-" : Number(m.index.index.rsi14).toFixed(1)) + "</div></div>" +
-        '<div class="stat"><div class="k">Data as of</div><div class="v fs16">' + esc(String(m.index.index.as_of || d.data_as_of || "-").slice(0, 10)) + '</div><div class="s">' + esc(d.universe_total) + " assets loaded</div></div></div>";
-    } else {
-      html += '<div class="empty">Index data is not loaded yet. Press "Update market data".</div>';
-    }
-    html += "</div>";
-    const lists = [["Top gainers", m.movers.top_gainers], ["Top losers", m.movers.top_losers], ["Volume leaders", m.movers.volume_leaders], ["Unusual volume", m.movers.unusual_volume]];
-    html += '<div class="grid cols-2">';
-    lists.forEach((pair) => {
-      html += '<div class="card"><h2>' + pair[0] + "</h2>";
-      html += table(["Asset", "Sector", "Price", "Day", "Vol vs usual"], pair[1].map((r) => [assetLink(r.id, r.symbol, r.name), esc(r.sector), esc(price(r.price)), pctSpan(r.change_pct), esc(r.volume_z === null || r.volume_z === undefined ? "-" : Number(r.volume_z).toFixed(1) + "x")]), [2, 3, 4]);
-      html += "</div>";
-    });
-    html += "</div>";
-    html += '<div class="card"><div class="card-head"><h2>Sector performance</h2><a href="#/sectors">Full sector analysis</a></div>';
-    html += table(["Sector", "1D", "1W", "1M", "3M", "1Y", "Up / Down"], m.sectors.concat(m.sectors_bottom).filter((v, i, a) => a.findIndex((x) => x.sector === v.sector) === i).map((s) => [
-      esc(s.sector), pctSpan(s.change_1d_pct), pctSpan(s.return_1w_pct), pctSpan(s.return_1m_pct), pctSpan(s.return_3m_pct), pctSpan(s.return_1y_pct), esc(s.advancing + " / " + s.declining),
-    ]), [1, 2, 3, 4, 5, 6]);
-    html += "</div>";
-    setView(html);
-  }
-
-  async function viewList(assetClass, title, subtitle) {
-    const data = await api("/api/market/instruments");
-    const rows = data.instruments.filter((r) => r.asset_class === assetClass);
-    let html = '<div class="card-head"><div><h1>' + esc(title) + '</h1><div class="small muted">' + esc(subtitle) + "</div></div><input id=\"listFilter\" placeholder=\"Filter by symbol or sector\" class=\"w260\"></div>";
-    html += '<div class="card" id="listCard">' + instrumentsTable(rows) + "</div>";
-    setView(html);
-    $("listFilter").addEventListener("input", () => {
-      const q = $("listFilter").value.toLowerCase();
-      const filtered = rows.filter((r) => (r.symbol + " " + r.name + " " + (r.sector || "")).toLowerCase().includes(q));
-      $("listCard").innerHTML = instrumentsTable(filtered);
-    });
-  }
-
-  function viewFunds() {
-    const html = '<div class="card"><h1>Mutual Funds</h1><div class="warn-note">Mutual funds are not available in this release. No fund NAV source is connected, so the app does not show fund prices, returns or recommendations. Nothing is estimated or filled in.</div>' +
-      "<h3>What is available instead</h3><ul class=\"clean\">" +
-      '<li><a href="#/etfs">ETFs</a>: NIFTYBEES, GOLDBEES and JUNIORBEES with real daily prices.</li>' +
-      '<li><a href="#/stocks">NIFTY 50 stocks</a> with full AI analysis.</li>' +
-      '<li><a href="#/portfolio">Portfolio</a>: add any fund you own by symbol with your average cost. Its value uses your cost until price data exists.</li>' +
-      "</ul></div>";
-    setView(html);
   }
 
   async function loadWatchState() {
@@ -735,7 +665,7 @@
     html += '<div class="card"><h2>Create a watchlist</h2><form data-form="watchlist" class="row"><input name="name" placeholder="Watchlist name" class="w280" required><button type="submit">Create</button></form><div class="msg" id="watchlistMsg"></div></div>';
     w.watchlists.forEach((list) => {
       html += '<div class="card"><div class="card-head"><h2>' + esc(list.name) + ' <span class="muted small">(' + list.items.length + ")</span></h2>" + (list.id !== "wl_default" ? '<button class="small-btn danger" data-action="delete-wl" data-id="' + esc(list.id) + '">Delete list</button>' : "") + "</div>";
-      if (!list.items.length) html += '<div class="empty">No assets in this list yet. Add from Stocks, ETFs, Crypto or an asset page.</div>';
+      if (!list.items.length) html += '<div class="empty">No assets in this list yet. Add from Stocks or an asset page.</div>';
       else {
         const rows = list.items.map((it) => {
           const r = map[it.instrument_id] || {};
@@ -750,18 +680,18 @@
 
   async function viewPortfolio() {
     const [pf, m] = await Promise.all([api("/api/portfolio"), api("/api/market/instruments")]);
-    let html = '<div class="card-head"><h1>Portfolio and Holdings</h1><a href="#/settings">Edit financial profile</a></div>';
-    html += '<div class="note">INR and USDT are shown separately. No currency conversion is assumed. Holding actions (hold, reduce, exit) are separate from new-purchase ideas. ' + esc(pf.note) + "</div>";
+    let html = '<div class="card-head"><h1>My Portfolio</h1><a href="#/settings">Edit profile and cash</a></div>';
+    html += '<div class="note">All values are in INR. Holding actions (hold, reduce, exit) are separate from new-purchase ideas. ' + esc(pf.note) + "</div>";
     html += '<div class="card"><h2>Add an existing holding</h2><form data-form="holding" class="form-grid">' +
       '<label class="field">Symbol <input name="symbol" list="instList" placeholder="e.g. RELIANCE or BTC" required></label>' +
       '<label class="field">Quantity <input name="quantity" placeholder="10" required></label>' +
       '<label class="field">Average cost <input name="avg_cost" placeholder="2450" required></label>' +
-      '<label class="field">Market <select name="market"><option value="">Detect from symbol</option><option value="IN_STOCK">Indian stock / ETF</option><option value="CRYPTO">Crypto</option></select></label>' +
+      '<label class="field">Market <select name="market"><option value="">Detect from symbol</option><option value="IN_STOCK">Indian stock</option></select></label>' +
       '<label class="field">Bought on (optional) <input name="bought_on" placeholder="2024-01-15"></label>' +
       '<button type="submit">Add holding</button></form><div class="msg" id="holdingMsg"></div>' +
       '<datalist id="instList">' + m.instruments.map((i) => '<option value="' + esc(i.symbol) + '">' + esc(i.name) + "</option>").join("") + "</datalist>" +
       '<p class="small muted mt8">Protected savings: ' + esc(num(pf.protected_savings, 0)) + ". Investable cash is kept separate from savings.</p></div>";
-    ["INR", "USDT"].forEach((cur) => {
+    ["INR"].forEach((cur) => {
       const b = pf.currencies[cur];
       if (!b) return;
       const a = b.analytics;
@@ -834,7 +764,7 @@
       '<div class="row mt8"><span class="price-big">' + esc(price(q.price)) + " " + esc(q.currency) + "</span>" + pctSpan(q.change_pct) + '<span class="muted small">as of ' + esc(q.as_of) + "</span></div>" +
       '<div class="row mt10">' +
       '<button class="' + (watched ? "secondary" : "") + '" data-action="wl-toggle" data-id="' + esc(instrumentId) + '" data-symbol="' + esc(a.instrument.symbol) + '">' + (watched ? "Watching" : "+ Watchlist") + "</button>" +
-      '<a class="btn secondary" href="#/paper">Paper trade</a>' +
+      '<a class="btn secondary" href="#/learn/paper">Paper trade</a>' +
       (a.similar_assets.length ? '<a class="btn secondary" href="#/compare?ids=' + encodeURIComponent(instrumentId + "," + a.similar_assets[0].id) + '">Compare</a>' : "") +
       '<button class="secondary" data-action="news-refresh" data-id="' + esc(instrumentId) + '">Refresh news</button></div><div class="msg" id="newsMsg"></div></div>' +
       '<div><div class="kv">' +
@@ -973,47 +903,23 @@
 
   function debounce(fn, ms) { let t = null; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
 
-  async function viewAI() {
-    const [recs, perf] = await Promise.all([api("/api/recommendations"), api("/api/models/performance")]);
-    let html = '<div class="card-head"><h1>AI Market Intelligence</h1><button data-action="scan" data-msg="actionMsg">Run AI scan</button></div><div class="msg" id="actionMsg"></div>';
-    html += '<div class="note">Every saved view blends technical checks, active models, market context and news tone when those groups have real data. Coverage and confidence lower when a group is missing. The app never shows a probability unless the model passed a calibration check.</div>';
-    html += '<div class="grid cols-4 mb16">';
-    const labels = {};
-    recs.recommendations.forEach((r) => { labels[r.label] = (labels[r.label] || 0) + 1; });
-    ["BUY", "BUY MORE", "WATCHLIST", "HOLD", "NO TRADE", "IGNORE", "PARTIAL SELL", "SELL"].forEach((l) => {
-      if (labels[l]) html += '<div class="stat"><div class="k">' + esc(l) + '</div><div class="v">' + esc(String(labels[l])) + "</div></div>";
-    });
-    html += "</div>";
-    html += '<div class="card"><h2>Latest saved views</h2>';
-    if (!recs.recommendations.length) html += '<div class="empty">No saved views. Load data and press "Run AI scan".</div>';
-    else recs.recommendations.forEach((r) => { html += recCard(r); });
-    html += "</div>";
-    html += '<div class="card"><h2>Active forecasting models</h2>';
-    html += perf.active_models.length ? table(["Model", "Version", "Algorithm", "Horizon", "Test accuracy", "Baseline", "Brier", "Net return after costs"], perf.active_models.map((v) => {
-      const t = (v.metrics || {}).test || {}, b = v.baselines || {}, tr = (v.metrics || {}).trading || {};
-      return [esc(v.model_key), esc(v.version), esc(v.algorithm), esc(String(v.horizon_bars)), esc(t.accuracy === undefined ? "-" : t.accuracy), esc(((b.majority || {}).classification || {}).accuracy === undefined ? "-" : ((b.majority || {}).classification || {}).accuracy), esc(t.brier === undefined ? "-" : t.brier), esc(tr.avg_net_return_pct === undefined ? "-" : tr.avg_net_return_pct + "%")];
-    }), [3, 4, 5, 6, 7]) : '<div class="empty">No active model yet. Open Model Performance to train.</div>';
-    html += "</div>";
-    setView(html);
-  }
-
   async function viewScreener(query) {
     const qs = new URLSearchParams(query || "");
     const params = {};
     qs.forEach((v, k) => { params[k] = v; });
     if (!Object.keys(params).length) { params.sort_by = "change_pct"; }
     const [data, meta] = await Promise.all([api("/api/screener?" + new URLSearchParams(params).toString()), api("/api/market/instruments")]);
-    let html = '<div class="card-head"><h1>Market Screener</h1><a href="#/markets">Market overview</a></div>';
+    let html = '<div class="card-head"><h1>Screener</h1><a href="#/today">Today</a></div>';
     html += '<div class="card"><h2>Quick screens</h2><div class="row">';
     data.presets.forEach((p) => {
       const q = new URLSearchParams(p.filters).toString();
-      html += '<a class="btn secondary" href="#/screener?' + esc(q) + '">' + esc(p.name) + "</a>";
+      html += '<a class="btn secondary" href="#/stocks/screener?' + esc(q) + '">' + esc(p.name) + "</a>";
     });
     html += "</div></div>";
     html += '<div class="card"><h2>Filters</h2><form data-form="screener" class="form-grid">' +
       '<label class="field">Search <input name="q" value="' + esc(params.q || "") + '" placeholder="symbol, name, sector"></label>' +
-      '<label class="field">Market <select name="market"><option value="">All</option><option value="IN_STOCK"' + (params.market === "IN_STOCK" ? " selected" : "") + '>Indian stocks and ETFs</option><option value="CRYPTO"' + (params.market === "CRYPTO" ? " selected" : "") + '>Crypto</option><option value="IN_INDEX"' + (params.market === "IN_INDEX" ? " selected" : "") + ">Index</option></select></label>" +
-      '<label class="field">Type <select name="asset_class"><option value="">All</option>' + ["STOCK", "ETF", "CRYPTO", "INDEX"].map((c) => '<option value="' + c + '"' + (params.asset_class === c ? " selected" : "") + ">" + c + "</option>").join("") + "</select></label>" +
+      '<label class="field">Market <select name="market"><option value="">All</option><option value="IN_STOCK"' + (params.market === "IN_STOCK" ? " selected" : "") + '>Indian stocks</option><option value="IN_INDEX"' + (params.market === "IN_INDEX" ? " selected" : "") + ">Index</option></select></label>" +
+      '<label class="field">Type <select name="asset_class"><option value="">All</option>' + ["STOCK", "INDEX"].map((c) => '<option value="' + c + '"' + (params.asset_class === c ? " selected" : "") + ">" + c + "</option>").join("") + "</select></label>" +
       '<label class="field">Sector <select name="sector"><option value="">All</option>' + (data.filters.sectors || []).map((s) => '<option value="' + esc(s) + '"' + (params.sector === s ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></label>" +
       '<label class="field">AI view <select name="label"><option value="">Any</option>' + (data.filters.labels || []).map((l) => '<option value="' + esc(l) + '"' + (params.label === l ? " selected" : "") + ">" + esc(l) + "</option>").join("") + "</select></label>" +
       '<label class="field">Trend <select name="trend"><option value="">Any</option><option value="UP"' + (params.trend === "UP" ? " selected" : "") + '>UP</option><option value="DOWN"' + (params.trend === "DOWN" ? " selected" : "") + '>DOWN</option><option value="SIDEWAYS"' + (params.trend === "SIDEWAYS" ? " selected" : "") + ">SIDEWAYS</option></select></label>" +
@@ -1024,102 +930,8 @@
       '<label class="field">Min volume z-score <input name="min_volume_z" value="' + esc(params.min_volume_z || "") + '" placeholder="1.5"></label>' +
       '<label class="field">Sort by <select name="sort_by">' + ["change_pct", "return_1w_pct", "return_1m_pct", "return_3m_pct", "return_1y_pct", "rsi14", "volume_z", "price", "score", "volume_value", "symbol"].map((s) => '<option value="' + s + '"' + ((params.sort_by || "change_pct") === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></label>" +
       '<label class="field">Sort direction <select name="sort_dir"><option value="desc"' + ((params.sort_dir || "desc") === "desc" ? " selected" : "") + '>High to low</option><option value="asc"' + (params.sort_dir === "asc" ? " selected" : "") + ">Low to high</option></select></label>" +
-      '<button type="submit">Apply filters</button><a class="btn secondary" href="#/screener">Clear</a></form></div>';
+      '<button type="submit">Apply filters</button><a class="btn secondary" href="#/stocks/screener">Clear</a></form></div>';
     html += '<div class="card"><div class="card-head"><h2>' + esc(String(data.total)) + " of " + esc(String(data.universe)) + ' assets match</h2></div>' + instrumentsTable(data.rows) + "</div>";
-    setView(html);
-  }
-
-  async function viewSectors() {
-    const data = await api("/api/market/sectors");
-    const rows = data.sectors || [];
-    const best = rows[0], worst = rows[rows.length - 1];
-    let html = '<div class="card-head"><h1>Sector Analysis</h1><a href="#/markets">Market overview</a></div>';
-    html += '<div class="grid cols-3 mb16">' +
-      '<div class="stat"><div class="k">Strongest sector today</div><div class="v">' + esc(best ? best.sector : "-") + '</div><div class="s">' + (best ? pctSpan(best.change_1d_pct) + " | " + esc(best.advancing) + " up" : "") + "</div></div>" +
-      '<div class="stat"><div class="k">Weakest sector today</div><div class="v">' + esc(worst ? worst.sector : "-") + '</div><div class="s">' + (worst ? pctSpan(worst.change_1d_pct) + " | " + esc(worst.declining) + " down" : "") + "</div></div>" +
-      '<div class="stat"><div class="k">Sectors covered</div><div class="v">' + esc(String(rows.length)) + '</div><div class="s">Built from NIFTY 50 members with stored data</div></div></div>';
-    html += '<div class="card"><h2>Sector performance</h2>' + table(["Sector", "Stocks", "1D", "1W", "1M", "3M", "1Y", "Advancing / declining", "Leaders"], rows.map((s) => [
-      "<strong>" + esc(s.sector) + "</strong>", esc(String(s.count)), pctSpan(s.change_1d_pct), pctSpan(s.return_1w_pct), pctSpan(s.return_1m_pct), pctSpan(s.return_3m_pct), pctSpan(s.return_1y_pct), esc(s.advancing + " / " + s.declining), esc((s.symbols || []).join(", ")),
-    ]), [1, 2, 3, 4, 5, 6, 7]) + '<p class="small muted">Sector averages use equal weights over available stocks. Values come from stored daily closes.</p></div>';
-    setView(html);
-  }
-
-  async function viewLab() {
-    const [mov, regime, sectors, m] = await Promise.all([api("/api/market/movers"), api("/api/market/regime"), api("/api/market/sectors"), api("/api/market/instruments")]);
-    const rows = m.instruments;
-    const latest = {};
-    rows.forEach((r) => { if (r.as_of) latest[r.as_of] = (latest[r.as_of] || 0) + 1; });
-    const dates = Object.keys(latest).sort().reverse().slice(0, 5);
-    let html = '<div class="card-head"><h1>Market Lab</h1><div class="small muted">Research tools on stored real daily data</div></div>';
-    html += '<div class="grid cols-2"><div class="card"><h2>Market regime detection</h2>';
-    if (regime.index) {
-      html += '<div class="row">' + chip(regime.regime) + '<span class="muted small">' + esc(regime.index.name || "") + "</span></div><p>" + esc(regime.text) + "</p>" +
-        '<div class="kv"><span class="k">Index level</span><span class="v">' + esc(num(regime.index.price, 2)) + '</span><span class="k">Day change</span><span class="v">' + pctSpan(regime.index.change_pct) + '</span><span class="k">SMA 20 / 50 / 200</span><span class="v">' + esc(price(regime.index.sma20)) + " / " + esc(price(regime.index.sma50)) + " / " + esc(price(regime.index.sma200)) + '</span><span class="k">20-day volatility</span><span class="v">' + esc(num((regime.volatility_20d || 0) * 100, 2)) + "%</span></div>";
-    } else html += '<div class="empty">Load index data with "Update market data".</div>';
-    html += "</div>";
-    html += '<div class="card"><h2>Multi-timeframe movement snapshot</h2>';
-    const moveRows = [["1 week", "return_1w_pct"], ["1 month", "return_1m_pct"], ["3 months", "return_3m_pct"]].map((pair) => {
-      const list = rows.filter((r) => r[pair[1]] !== null && r[pair[1]] !== undefined).sort((a, b) => b[pair[1]] - a[pair[1]]);
-      if (!list.length) return [pair[0], "-", "-", "-", "-"];
-      const top = list[0], bottom = list[list.length - 1];
-      return [pair[0], esc(top.symbol), pctSpan(top[pair[1]]), esc(bottom.symbol), pctSpan(bottom[pair[1]])];
-    });
-    html += table(["Timeframe", "Leader", "Move", "Laggard", "Move"], moveRows, [2, 4]);
-    html += '<p class="small muted">Data dates in view: ' + esc(dates.join(", ") || "none") + "</p></div></div>";
-
-    html += '<div class="grid cols-2">';
-    [["Unusual price and volume moves", mov.unusual_volume], ["Volume leaders", mov.volume_leaders]].forEach((pair) => {
-      html += '<div class="card"><h2>' + pair[0] + "</h2>";
-      html += pair[1].length ? table(["Asset", "Price", "Day", "Vol z"], pair[1].map((r) => [assetLink(r.id, r.symbol, r.name), esc(price(r.price)), pctSpan(r.change_pct), esc(r.volume_z === null || r.volume_z === undefined ? "-" : Number(r.volume_z).toFixed(1))]), [1, 2, 3]) : '<div class="empty">No unusual volume today (z-score of 2 or more).</div>';
-      html += "</div>";
-    });
-    html += "</div>";
-    html += '<div class="card"><h2>Sector performance summary</h2>' + table(["Sector", "1D", "1W", "1M", "Count"], (sectors.sectors || []).map((s) => [esc(s.sector), pctSpan(s.change_1d_pct), pctSpan(s.return_1w_pct), pctSpan(s.return_1m_pct), esc(String(s.count))]), [1, 2, 3, 4]) + "</div>";
-    html += '<div class="card"><h2>How to use the lab</h2><ul class="clean small"><li>Use the <a href="#/screener">Screener</a> for trend filters and RSI ranges.</li><li>Open an asset page to compare with related assets through <a href="#/compare?ids=">Compare</a>.</li><li>All rows come from stored daily bars. Values marked missing are not estimated.</li></ul></div>';
-    setView(html);
-  }
-
-  async function viewCompare(query) {
-    const ids = (new URLSearchParams(query || "").get("ids") || "").split(",").filter(Boolean);
-    const m = await api("/api/market/instruments");
-    const options = m.instruments.slice(0, 200);
-    let html = '<div class="card-head"><h1>Compare assets</h1></div><div class="card"><form method="get" id="compareForm" class="row">' +
-      '<label class="field grow">Asset A <select id="cmpA">' + options.map((o) => '<option value="' + esc(o.id) + '"' + (ids[0] === o.id ? " selected" : "") + ">" + esc(o.symbol + " - " + o.name) + "</option>").join("") + "</select></label>" +
-      '<label class="field grow">Asset B <select id="cmpB">' + options.map((o) => '<option value="' + esc(o.id) + '"' + (ids[1] === o.id ? " selected" : "") + ">" + esc(o.symbol + " - " + o.name) + "</option>").join("") + "</select></label>" +
-      '<button type="button" id="cmpGo">Compare</button></form></div>';
-    if (ids.length >= 2) {
-      const data = await api("/api/compare?ids=" + encodeURIComponent(ids.slice(0, 4).join(",")));
-      html += '<div class="card"><h2>Side by side</h2>' + table(["Measure"].concat(data.assets.map((a) => esc(a.symbol))), [
-        ["Name"].concat(data.assets.map((a) => esc(a.name))),
-        ["Price"].concat(data.assets.map((a) => esc(price(a.price)))),
-        ["Day change"].concat(data.assets.map((a) => pctSpan(a.change_pct))),
-        ["1 week"].concat(data.assets.map((a) => pctSpan(a.return_1w_pct))),
-        ["1 month"].concat(data.assets.map((a) => pctSpan(a.return_1m_pct))),
-        ["3 months"].concat(data.assets.map((a) => pctSpan(a.return_3m_pct))),
-        ["1 year"].concat(data.assets.map((a) => pctSpan(a.return_1y_pct))),
-        ["RSI (14)"].concat(data.assets.map((a) => esc(a.rsi14 === null || a.rsi14 === undefined ? "-" : Number(a.rsi14).toFixed(1)))),
-        ["Trend"].concat(data.assets.map((a) => chip(a.trend))),
-        ["Volatility (1y)"].concat(data.assets.map((a) => esc(a.volatility_1y_pct === null ? "-" : a.volatility_1y_pct + "%"))),
-        ["Max drawdown (1y)"].concat(data.assets.map((a) => esc(a.max_drawdown_1y_pct === null ? "-" : a.max_drawdown_1y_pct + "%"))),
-      ], data.assets.map((_, i) => i + 1)) + "</div>";
-      html += '<div class="card"><h2>Return correlation (last year)</h2>' + table(["Pair", "Correlation", "Common days"], data.correlations.map((c) => [esc(c.a + " vs " + c.b), esc(c.correlation_1y === null ? "-" : c.correlation_1y), esc(String(c.common_days))]), [1, 2]) + '<p class="small muted">' + esc(data.note) + "</p></div>";
-    } else {
-      html += '<div class="card"><div class="empty">Pick two assets and press Compare.</div></div>';
-    }
-    setView(html);
-    const go = $("cmpGo");
-    if (go) go.addEventListener("click", () => { location.hash = "#/compare?ids=" + encodeURIComponent($("cmpA").value + "," + $("cmpB").value); });
-  }
-
-  async function viewNews() {
-    const [news, m] = await Promise.all([api("/api/news?limit=60"), api("/api/market/instruments")]);
-    let html = '<div class="card-head"><h1>News and Sentiment</h1></div>';
-    html += '<div class="note">Headlines come from Google News RSS. Tone is a simple keyword score on the headline and snippet. It is rough and not a forecast. Sentiment counts in AI views only when headlines exist for that asset.</div>';
-    html += '<div class="card"><h2>Fetch headlines for an asset</h2><form data-form="news-refresh" class="row"><select name="instrument_id" class="w360" required>' + m.instruments.map((i) => '<option value="' + esc(i.id) + '">' + esc(i.symbol + " - " + i.name) + "</option>").join("") + '</select><button type="submit">Refresh news</button></form><div class="msg" id="newsRefreshMsg"></div></div>';
-    html += '<div class="card"><h2>Stored headlines</h2>';
-    if (!news.items.length) html += '<div class="empty">No headlines stored yet. Refresh news for an asset.</div>';
-    else news.items.forEach((n) => { html += newsRow(n); });
-    html += "</div>";
     setView(html);
   }
 
@@ -1173,7 +985,7 @@
       '<label class="field">Target 1 (optional) <input name="target_1" placeholder=""></label>' +
       '<label class="field">Target 2 (optional) <input name="target_2" placeholder=""></label>' +
       '<button type="submit">Place simulated order</button></form><div class="msg" id="orderMsg"></div>' +
-      '<p class="small muted">Use the matching currency account: INR for Indian stocks and ETFs, USDT for crypto. Quantity must fit the lot step (whole shares for stocks, 0.0001 for crypto).</p></div>';
+      '<p class="small muted">Use the INR paper account for Indian stocks. Quantity is whole shares.</p></div>';
     html += '<div class="card"><h2>Update stop or target on a position</h2><form data-form="plan" class="form-grid">' +
       '<label class="field">Account <select name="account_id">' + active.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) + "</option>").join("") + "</select></label>" +
       '<label class="field">Instrument <select name="instrument_id">' + m.instruments.map((i) => '<option value="' + esc(i.id) + '">' + esc(i.symbol) + "</option>").join("") + "</select></label>" +
@@ -1193,15 +1005,15 @@
     const replayPreds = runId ? await api("/api/replay/predictions?run_id=" + encodeURIComponent(runId) + "&limit=100") : { predictions: [] };
     let html = '<div class="card-head"><h1>Prediction History</h1><button data-action="evaluate" data-msg="evalMsg">Evaluate due recommendations</button></div><div class="msg" id="evalMsg"></div>';
     html += '<div class="note">Saved predictions are never overwritten. Live recommendations, model forecasts and replay forecasts are kept in separate append-only tables.</div>';
-    html += '<div class="card"><div class="card-head"><h2>Live recommendation ledger</h2><a href="#/ai">Open AI views</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Live recommendation ledger</h2></div>';
     html += ledger.predictions.length ? table(["Saved", "Asset", "Label", "Horizon", "Status", "Outcome", "Return %", "Return R"], ledger.predictions.slice(0, 60).map((p) => [
       esc(String(p.created_at || "").slice(0, 10)), assetLink(p.instrument_id, p.symbol), chip(p.label), esc(p.horizon_label + " (" + p.horizon_bars + "d)"), esc(p.lifecycle_status || "-"), p.outcome ? chip(p.outcome) : '<span class="muted small">' + esc(p.status_code || "not due") + "</span>", p.return_pct !== null && p.return_pct !== undefined ? pctSpan(p.return_pct) : "-", esc(p.return_r || "-"),
     ]), [6, 7]) : '<div class="empty">No live predictions saved yet. Run an AI scan.</div></div>';
-    html += '<div class="card"><div class="card-head"><h2>Model forecast history</h2><a href="#/models">Model performance</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Model forecast history</h2><a href="#/settings/advanced/models">Model performance</a></div>';
     html += forecasts.predictions.length ? table(["As of", "Asset", "Horizon", "Up probability", "Expected move", "Model view", "Model"], forecasts.predictions.slice(0, 80).map((p) => [
       esc(String(p.as_of).slice(0, 10)), assetLink(p.instrument_id, p.symbol), esc(p.horizon_bars + " sessions"), esc((Number(p.up_probability) * 100).toFixed(1) + "%"), esc(pct(p.expected_return_pct)), chip(p.direction_bias), esc(p.version),
     ]), [2, 3, 4]) : '<div class="empty">No model forecasts saved yet. Run an AI scan with an active model.</div></div>';
-    html += '<div class="card"><div class="card-head"><h2>Historical replay predictions</h2><a href="#/models">Run replay</a></div>';
+    html += '<div class="card"><div class="card-head"><h2>Historical replay predictions</h2><a href="#/settings/advanced/models">Run replay</a></div>';
     if (!runId) html += '<div class="empty">No replay has been run yet.</div>';
     else {
       const sum = replayRuns.runs[0].summary || {};
@@ -1244,18 +1056,17 @@
   async function viewSettings() {
     const [pf, status, holdings] = await Promise.all([api("/api/profile"), api("/api/data/status"), api("/api/holdings")]);
     const u = status.universe || {};
-    let html = '<div class="card-head"><h1>Settings and Financial Profile</h1></div>';
+    let html = '<div class="card-head"><h1>Settings</h1></div>';
     html += '<div class="card"><h2>Financial profile</h2><p class="small muted">Investable cash is separate from protected savings. The app never suggests using protected savings.</p>' +
       '<form data-form="profile" class="form-grid">' +
       '<label class="field">Available cash for investing (INR) <input name="available_cash_inr" value="' + esc(pf.available_cash_inr) + '"></label>' +
-      '<label class="field">Available cash for investing (USDT) <input name="available_cash_usdt" value="' + esc(pf.available_cash_usdt) + '"></label>' +
       '<label class="field">Protected savings (not for investing) <input name="protected_savings" value="' + esc(pf.protected_savings) + '"></label>' +
       '<label class="field">Monthly investment (optional) <input name="monthly_investment" value="' + esc(pf.monthly_investment || "") + '"></label>' +
       '<label class="field">Risk tolerance <select name="risk_tolerance"><option value="LOW"' + (pf.risk_tolerance === "LOW" ? " selected" : "") + '>LOW - steady, small swings</option><option value="MEDIUM"' + (pf.risk_tolerance === "MEDIUM" ? " selected" : "") + '>MEDIUM - some swings</option><option value="HIGH"' + (pf.risk_tolerance === "HIGH" ? " selected" : "") + '>HIGH - large swings are fine</option></select></label>' +
       '<label class="field">Notes <input name="notes" value="' + esc(pf.notes || "") + '" placeholder="e.g. long term goals"></label>' +
       '<button type="submit">Save profile</button></form><div class="msg" id="profileMsg"></div></div>';
     html += '<div class="card"><h2>Market data</h2>' +
-      '<div class="grid cols-4"><div class="stat"><div class="k">Stocks</div><div class="v">' + esc(String(u.stocks || 0)) + '</div></div><div class="stat"><div class="k">ETFs</div><div class="v">' + esc(String(u.etfs || 0)) + '</div></div><div class="stat"><div class="k">Crypto</div><div class="v">' + esc(String(u.crypto || 0)) + '</div></div><div class="stat"><div class="k">Indices</div><div class="v">' + esc(String(u.indices || 0)) + '</div></div></div>' +
+      '<div class="grid cols-4"><div class="stat"><div class="k">Stocks</div><div class="v">' + esc(String(u.stocks || 0)) + '</div></div><div class="stat"><div class="k">Indices</div><div class="v">' + esc(String(u.indices || 0)) + '</div></div></div>' +
       '<p class="small muted mt8">Latest real bar: ' + esc(String(status.latest_bar || "none").slice(0, 10)) + " | Corporate actions stored: " + esc(JSON.stringify(status.corporate_actions || {})) + "</p>" +
       '<div class="row"><button data-action="update" data-msg="dataMsg">Update market data (10 years)</button><span class="msg" id="dataMsg"></span></div>' +
       '<ul class="clean small mt10">' + (status.notes || []).map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>";
@@ -1270,6 +1081,7 @@
     html += '<div class="card"><h2>Backup and privacy</h2><div class="row"><button data-action="backup">Export local backup</button><span class="msg" id="backupMsg"></span></div>' +
       '<p class="small muted">Backups hold the local database only. They never contain API keys or logs.</p>' +
       '<h3 class="mt12">Erase all local data</h3><p class="small">This cannot be undone. Type ERASE to confirm.</p><div class="row"><input id="eraseText" placeholder="ERASE" class="w180"><button class="danger" data-action="erase">Erase all data</button></div><div class="msg" id="eraseMsg"></div></div>';
+    html += '<div class="card"><h2>Advanced</h2><p class="small muted">Model performance, prediction history and data sources. Not needed for daily use.</p><a class="btn secondary" href="#/settings/advanced">Open Advanced</a></div>';
     setView(html);
   }
 
@@ -1323,9 +1135,9 @@
       Object.keys(params).forEach((k) => { if (k !== "strategy" && params[k] !== "" && params[k] !== undefined) q.set(k, params[k]); });
       if (key) q.set("strategy", key);
       const s = q.toString();
-      return "#/picks" + (s ? "?" + s : "");
+      return "#/today/picks" + (s ? "?" + s : "");
     }
-    let html = '<div class="card-head"><h1>AI Stock Picks</h1><div class="row"><button data-action="picksRefresh" data-msg="actionMsg">Refresh picks (scan now)</button><a href="#/pick-performance">Performance tracker</a></div></div><div class="msg" id="actionMsg"></div>';
+    let html = '<div class="card-head"><h1>AI Stock Picks</h1><div class="row"><button data-action="picksRefresh" data-msg="actionMsg">Refresh picks (scan now)</button><a href="#/stocks/performance">Track record</a></div></div><div class="msg" id="actionMsg"></div>';
     if (!run.available) {
       html += '<div class="card"><div class="empty">No pick run is stored yet. Press Refresh picks to scan the Indian stock universe. The app does not invent picks.</div></div>';
       setView(html);
@@ -1360,7 +1172,7 @@
       '<label class="field">Minimum conviction <input name="min_conviction" value="' + esc(params.min_conviction || "") + '" placeholder="e.g. 50"></label>' +
       '<label class="field">Minimum price (INR) <input name="min_price" value="' + esc(params.min_price || "") + '" placeholder="e.g. 100"></label>' +
       '<label class="field">Maximum price (INR) <input name="max_price" value="' + esc(params.max_price || "") + '" placeholder="e.g. 5000"></label>' +
-      '<button type="submit">Apply filters</button><a class="btn secondary" href="' + esc(selKey ? "#/picks?strategy=" + encodeURIComponent(selKey) : "#/picks") + '">Clear filters</a></form>' +
+      '<button type="submit">Apply filters</button><a class="btn secondary" href="' + esc(selKey ? "#/today/picks?strategy=" + encodeURIComponent(selKey) : "#/today/picks") + '">Clear filters</a></form>' +
       '<p class="small muted mt8">' + esc((f.market_cap && f.market_cap.note) || "") + '</p></div>';
 
     html += '<div class="card"><div class="card-head"><h2>' + esc(String(data.total)) + ' of ' + esc(String(data.total_current)) + ' current picks match</h2><span class="small muted">Most promising first: BUY, then WATCH by conviction</span></div>';
@@ -1369,7 +1181,7 @@
     } else {
       html += '<div class="pick-grid">' + data.picks.map((p) => pickCard(p, false)).join("") + '</div>';
     }
-    html += '<p class="small muted mt10">Every pick shown is the original record stored when it was generated. Later changes are added as new records with links to the old one; old picks are never edited or deleted. See <a href="#/pick-performance">Performance tracker</a>.</p></div>';
+    html += '<p class="small muted mt10">Every pick shown is the original record stored when it was generated. Later changes are added as new records with links to the old one; old picks are never edited or deleted. See <a href="#/stocks/performance">Track record</a>.</p></div>';
     setView(html);
   }
 
@@ -1380,7 +1192,7 @@
     const ind = p.indicators || {};
     const md = p.model || {};
     const nw = p.news || {};
-    let html = '<div class="card-head"><div><a href="#/picks" class="small">&larr; AI Stock Picks</a><div class="asset-title mt4"><h2>' + esc(p.symbol) + '</h2><small class="muted">' + esc(p.name) + '</small>' + chip(p.action) + '</div></div><div class="row"><a class="btn secondary" href="#/asset/' + encodeURIComponent(p.instrument_id || "") + '">Chart and full analysis</a></div></div>';
+    let html = '<div class="card-head"><div><a href="#/today/picks" class="small">&larr; AI Stock Picks</a><div class="asset-title mt4"><h2>' + esc(p.symbol) + '</h2><small class="muted">' + esc(p.name) + '</small>' + chip(p.action) + '</div></div><div class="row"><a class="btn secondary" href="#/asset/' + encodeURIComponent(p.instrument_id || "") + '">Chart and full analysis</a></div></div>';
     html += '<div class="card pick-hero"><div class="row">' + chip(p.action) + '<strong class="fs16">' + esc(p.strategy_title || p.strategy) + '</strong><span class="small muted">' + esc(p.sector || "-") + ' | ' + esc(p.risk_level) + ' risk | trend ' + esc(p.trend || "-") + '</span></div>' +
       '<p class="mt6">' + esc(p.action_text || "") + '</p>' +
       '<div class="grid cols-4 mt10">' +
@@ -1516,7 +1328,7 @@
   async function viewPickPerformance() {
     const p = await api("/api/picks/performance");
     const t = p.totals || {}, s = p.setups || {}, av = p.avoid_calls || {};
-    let html = '<div class="card-head"><h1>Recommendation Performance</h1><a href="#/picks">AI Stock Picks</a></div>';
+    let html = '<div class="card-head"><h1>Track record</h1><a href="#/today/picks">AI Stock Picks</a></div>';
     html += '<div class="card"><h2>Tracked record</h2><p class="small">Records since ' + esc(String(p.since || "").slice(0, 10) || "-") + ' | latest pick ' + esc(String(p.latest_pick_at || "").slice(0, 16).replace("T", " ")) + ' UTC. The record starts when picks are generated; results appear as stored daily bars arrive. Nothing is deleted or edited.</p>' +
       '<div class="grid cols-4">' +
       '<div class="stat"><div class="k">Total recommendations</div><div class="v">' + esc(String(t.total_recommendations || 0)) + '</div><div class="s">' + esc(String(t.setup_picks || 0)) + ' setups, ' + esc(String(t.avoid_picks || 0)) + ' avoid calls, ' + esc(String(t.holdings_attention_picks || 0)) + ' holding alerts</div></div>' +
@@ -1707,7 +1519,7 @@
   }
 
   async function viewDiscover(viewKey, query) {
-    const base = { stocks: "stocks", etfs: "etfs", indices: "indices", crypto: "crypto" }[viewKey] || viewKey;
+    const base = "stocks";
     const qs = new URLSearchParams(query || "");
     const res = await api("/api/discover?view=" + encodeURIComponent(viewKey) + (query ? "&" + query : ""));
     let html = '<div class="card-head"><h1>' + esc(res.title) + '</h1><span class="small muted">' + esc(res.subtitle) + "</span></div>";
@@ -1721,85 +1533,13 @@
     setView(html);
   }
 
-  async function viewMovers(query) {
-    const qs = new URLSearchParams(query || "");
-    const params = new URLSearchParams(query || "");
-    const tab = ["gainers", "losers", "most_active", "trending"].includes(params.get("tab")) ? params.get("tab") : "gainers";
-    params.delete("tab");
-    const res = await api("/api/discover?view=" + encodeURIComponent(tab) + (params.toString() ? "&" + params.toString() : ""));
-    let html = '<div class="card-head"><h1>Gainers, Losers, Most Active and Trending</h1><span class="small muted">Ranked from stored end-of-day bars, not live intraday data</span></div>';
-    html += '<div class="note">' + esc((res.notes || []).join(" ")) + "</div>";
-    html += '<div class="card">' + moversTabs(tab) + discoverTable(res, tab) + pager("movers?tab=" + tab, "", res).replace('#/movers?tab=' + tab + "?", "#/movers?tab=" + tab + "&") + "</div>";
-    setView(html);
-  }
-
-  async function viewMutualFunds(query) {
-    const qs = new URLSearchParams(query || "");
-    const code = qs.get("code");
-    const qsParams = new URLSearchParams(query || "");
-    qsParams.delete("code");
-    qsParams.delete("offset");
-    const q = qs.get("q") || "";
-    let html = '<div class="card-head"><h1>Mutual Funds</h1><button class="small-btn secondary" data-action="fundsRefresh" data-msg="fundsMsg">Refresh from AMFI</button></div><div class="msg" id="fundsMsg"></div>';
-    if (code) {
-      const d = await api("/api/mutual-funds/" + encodeURIComponent(code));
-      const f = d.fund;
-      html += '<div class="card"><div class="card-head"><h2>' + esc(f.name) + '</h2><a class="small-btn secondary" href="#/funds">Back to fund list</a></div>';
-      html += '<div class="kv"><span class="k">Scheme code</span><span class="v">' + esc(f.code) + '</span><span class="k">Fund house (AMC)</span><span class="v">' + esc(f.amc || "-") + '</span><span class="k">Category</span><span class="v">' + esc(f.category || "-") + '</span><span class="k">Plan / option</span><span class="v">' + esc((f.plan || "-") + " / " + (f.option || "-")) + '</span><span class="k">Latest NAV</span><span class="v">' + esc(f.nav === null || f.nav === undefined ? "-" : "Rs " + num(f.nav, 4)) + '</span><span class="k">NAV date</span><span class="v">' + esc(f.nav_date || "-") + '</span><span class="k">ISIN</span><span class="v">' + esc(f.isin || "Not listed") + "</span></div>";
-      html += '<div class="warn-note mt10"><strong>What is not available for mutual funds from AMFI NAVAll:</strong><ul class="clean small">' + (d.limitations || []).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul></div>";
-      html += '<p class="small muted">' + esc((d.meta || {}).note || "") + "</p></div>";
-      setView(html);
-      return;
-    }
-    const res = await api("/api/mutual-funds?" + qsParams.toString() + (qs.get("offset") ? "&offset=" + encodeURIComponent(qs.get("offset")) : ""));
-    const meta = res.meta || {};
-    if (!meta.available) {
-      html += '<div class="card"><div class="warn-note">' + esc(meta.note || "No mutual fund snapshot stored yet.") + '</div><p class="small">Press "Refresh from AMFI" to download the public AMFI NAVAll file (about 13,000 open-ended schemes).</p></div>';
-      setView(html);
-      return;
-    }
-    html += '<div class="note">' + esc(meta.note || "") + " Snapshot: " + esc(String(meta.schemes || res.total)) + " schemes, NAV date " + esc(meta.nav_date || "-") + ", fetched " + esc(String(meta.fetched_at || "").slice(0, 10)) + ".</div>";
-    html += '<div class="card"><h2>Search and filter schemes</h2><form data-form="funds" class="form-grid">' +
-      '<label class="field grow">Search<input name="q" value="' + esc(q) + '" placeholder="Fund name, AMC, category or scheme code"></label>' +
-      '<label class="field">Category<select name="category"><option value="">All categories</option>' + (res.filters.categories || []).map((c) => '<option value="' + esc(c) + '"' + ((qs.get("category") || "") === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></label>" +
-      '<label class="field">Fund house<select name="amc"><option value="">All fund houses</option>' + (res.filters.amcs || []).map((c) => '<option value="' + esc(c) + '"' + ((qs.get("amc") || "") === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></label>" +
-      '<label class="field">Plan<select name="plan"><option value="">All plans</option>' + (res.filters.plans || []).map((c) => '<option value="' + esc(c) + '"' + ((qs.get("plan") || "") === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></label>" +
-      '<button type="submit">Apply</button></form></div>';
-    html += '<div class="card"><h2>Schemes (' + esc(String(res.total)) + ")</h2>";
-    if (!res.funds.length) html += '<div class="empty">No scheme matches these filters.</div>';
-    else html += table(["Scheme", "Fund house", "Category", "Plan / option", "NAV", "NAV date"], res.funds.map((f) => [
-      '<a href="#/funds?code=' + encodeURIComponent(f.code) + '"><strong>' + esc(f.name) + "</strong></a>", esc(f.amc || "-"), esc(f.category || "-"), esc((f.plan || "-") + " / " + (f.option || "-")), esc(f.nav === null || f.nav === undefined ? "-" : num(f.nav, 4)), esc(f.nav_date || "-"),
-    ]), [4]);
-    const from = res.total ? res.offset + 1 : 0, to = Math.min(res.offset + res.limit, res.total);
-    html += '<div class="row mt10"><span class="small muted">Showing ' + esc(String(from)) + "-" + esc(String(to)) + " of " + esc(String(res.total)) + " schemes.</span>";
-    if (res.offset > 0) html += '<a class="small-btn secondary" href="' + esc(hashWith("funds", query, { offset: Math.max(0, res.offset - res.limit) })) + '">Previous</a>';
-    if (res.offset + res.limit < res.total) html += '<a class="small-btn secondary" href="' + esc(hashWith("funds", query, { offset: res.offset + res.limit })) + '">Next</a>';
-    html += "</div></div>";
-    setView(html);
-  }
-
-  async function viewIpos() {
-    const [ip, nl] = await Promise.all([api("/api/ipos"), api("/api/discover?view=new_listings&limit=50")]);
-    let html = '<div class="card-head"><h1>IPO and New Listings</h1><button class="small-btn secondary" data-action="ipoRefresh" data-msg="ipoMsg">Refresh from NSE</button></div><div class="msg" id="ipoMsg"></div>';
-    html += '<div class="note">' + esc(ip.note || "") + "</div>";
-    html += '<div class="card"><h2>Current and upcoming IPOs (' + esc(String(ip.issues.length)) + ")</h2>";
-    if (!ip.available) html += '<div class="warn-note">' + esc(ip.note || "IPO list not loaded.") + "</div>";
-    else if (!ip.issues.length) html += '<div class="empty">NSE lists no current or upcoming IPO at the last refresh.</div>';
-    else html += table(["Company", "Symbol", "Status", "Issue price", "Issue size", "Type", "Bidding opens", "Bidding closes"], ip.issues.map((x) => [
-      "<strong>" + esc(x.company_name || "-") + "</strong>", esc(x.symbol || "-"), chip(x.status || "-"), esc(x.issue_price || "-"), esc(x.issue_size || "-"), esc(x.issue_type || "-"), esc(x.start_date || x.bid_open || "-"), esc(x.end_date || x.bid_close || "-"),
-    ]), []);
-    html += '<p class="small muted">Grey-market premium, subscription figures and allotment details are not loaded. Status comes from NSE at refresh time.</p></div>';
-    html += '<div class="card"><h2>New listings on this app</h2><p class="small muted">Stocks whose first stored daily price bar is in the last 180 days. This is a proxy for recent listings, not an official IPO calendar.</p>' + discoverTable(nl, "new_listings") + "</div>";
-    setView(html);
-  }
-
   async function viewCoverage() {
     const d = await api("/api/providers");
     const c = d.coverage || {};
     const counts = c.instruments_with_prices || {};
     let html = '<div class="card-head"><h1>Data Sources and Coverage</h1><span class="small muted">What this app really stores, and its limits</span></div>';
     html += '<div class="grid cols-4 mb16">' +
-      [["Stocks with prices", counts.STOCK || 0], ["ETFs", counts.ETF || 0], ["Indices", counts.INDEX || 0], ["Crypto", counts.CRYPTO || 0], ["Stocks with fundamentals", c.stocks_with_fundamentals || 0], ["Mutual fund schemes", c.mutual_funds || 0], ["Current/upcoming IPOs", c.ipos || 0], ["Stored daily candles", c.candles || 0]].map((x) =>
+      [["Stocks with prices", counts.STOCK || 0], ["Indices", counts.INDEX || 0], ["Stocks with fundamentals", c.stocks_with_fundamentals || 0], ["Stored daily candles", c.candles || 0]].map((x) =>
         '<div class="stat"><div class="k">' + esc(x[0]) + '</div><div class="v">' + esc(String(x[1])) + "</div></div>").join("") + "</div>";
     html += '<div class="note">' + esc(c.note || "") + "</div>";
     html += '<div class="card"><h2>Coverage limits</h2><ul class="clean small">' + (d.coverage_limits || []).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul></div>";
@@ -1813,7 +1553,7 @@
     const qs = new URLSearchParams(query || "");
     const q = qs.get("q") || "";
     let html = '<div class="card-head"><h1>Search</h1></div>';
-    html += '<div class="card"><form data-form="funds" class="row" action="#/search"><input name="q" value="' + esc(q) + '" placeholder="Stock, sector, fund, ETF, crypto or page" class="w360 grow"><button type="submit">Search</button></form>';
+    html += '<div class="card"><form data-form="searchpage" class="row" action="#/search"><input name="q" value="' + esc(q) + '" placeholder="Stock symbol, company, sector or page" class="w360 grow"><button type="submit">Search</button></form>';
     if (!q) { html += '<p class="small muted">Type a name or symbol in the search box above.</p></div>'; setView(html); return; }
     const data = await api("/api/search?q=" + encodeURIComponent(q));
     if (!data.groups.length) html += '<div class="empty">No match for "' + esc(q) + '" in stored data.</div>';
@@ -1904,50 +1644,76 @@
     });
   }
 
+  // ------------------------------------------------------------------ new phase 1 views
+  function viewIntraday() {
+    let html = '<div class="card-head"><h1>Intraday and F&amp;O</h1><span class="badge warn">WATCH ONLY</span></div>';
+    html += '<div class="card"><div class="warn-note"><strong>Risk warning:</strong> Futures and options (F&amp;O) can lose money fast. Most beginner traders lose money in F&amp;O. This tab is for watching and paper practice only. It gives no option-buying tips and places no real orders.</div>' +
+      '<p>Intraday charts (1-minute and 5-minute bars), VWAP, opening range and order-block tools come in the next phase. Right now the app uses stored end-of-day daily bars only.</p>' +
+      '<div class="row"><a class="btn secondary" href="#/today">Back to Today</a><a class="btn secondary" href="#/learn/paper">Practice with paper money</a></div></div>';
+    setView(html);
+  }
+
+  function viewLearn() {
+    let html = '<div class="card-head"><h1>Learn and Practice</h1></div>';
+    html += '<div class="grid cols-2">';
+    html += '<div class="card"><h2>Practice with paper money</h2><p>Place simulated orders with virtual cash. Nothing reaches a broker. Use it to learn how a buy, a stop-loss and a target work.</p><a class="btn" href="#/learn/paper">Open paper trading</a></div>';
+    html += '<div class="card"><h2>Check the track record</h2><p>See how earlier stock ideas did after costs. Results are shown honestly, including losses.</p><a class="btn secondary" href="#/stocks/performance">Open track record</a></div>';
+    html += '<div class="card"><h2>Read a stock page</h2><p>Every stock page shows the price, why the stock moved, the entry, the stop and how much you could lose.</p><a class="btn secondary" href="#/stocks">Open stocks</a></div>';
+    html += '<div class="card"><h2>Plain-English rules</h2><ul class="clean small"><li>Prices are end-of-day stored bars, not live quotes.</li><li>A stop-loss is a planned exit, not a promise: a gap can make the loss bigger.</li><li>No score is a chance of profit.</li><li>All trades here are simulated. This is a learning tool, not investment advice.</li></ul></div>';
+    html += '</div>';
+    setView(html);
+  }
+
+  const ADV_TABS = [["models", "Model Performance"], ["predictions", "Prediction History"], ["data", "Data Sources"]];
+  async function viewAdvanced(tab) {
+    const active = ADV_TABS.some((t) => t[0] === tab) ? tab : "models";
+    viewPrefix = '<div class="card-head"><div><a href="#/settings" class="small">&larr; Settings</a><h1>Advanced</h1><div class="small muted">Model performance, prediction history and data sources. Not needed for daily use.</div></div></div>' +
+      '<div class="pill-tabs mb10">' + ADV_TABS.map((t) => '<a class="btn ' + (t[0] === active ? "" : "secondary") + '" href="#/settings/advanced/' + t[0] + '">' + t[1] + "</a>").join("") + '</div>';
+    if (active === "predictions") return viewPredictions();
+    if (active === "data") return viewCoverage();
+    return viewModels();
+  }
+
   // ------------------------------------------------------------------ router
+  const REDIRECTS = {
+    dashboard: "today", markets: "today", movers: "today", sectors: "today", lab: "today", news: "today", ai: "today",
+    screener: "stocks/screener", compare: "stocks/compare", watchlists: "stocks/watchlists", "pick-performance": "stocks/performance",
+    picks: "today/picks", paper: "learn/paper", models: "settings/advanced/models", predictions: "settings/advanced/predictions",
+    coverage: "settings/advanced/data",
+  };
   async function route() {
-    const raw = (location.hash || "#/dashboard").slice(2);
+    const raw = (location.hash || "#/today").slice(2);
     const qIdx = raw.indexOf("?");
     const pathPart = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
     const query = qIdx >= 0 ? raw.slice(qIdx + 1) : "";
+    if (REDIRECTS[pathPart]) {
+      location.hash = "#/" + REDIRECTS[pathPart] + (query ? "?" + query : "");
+      return;
+    }
     const parts = pathPart.split("/").filter(Boolean);
-    const name = parts[0] || "dashboard";
+    const name = parts[0] || "today";
     const param = parts[1] ? decodeURIComponent(parts[1]) : "";
-    renderNav(name === "asset" || name === "compare" ? "" : name);
+    const sub = parts[2] ? decodeURIComponent(parts[2]) : "";
+    renderNav(name === "asset" ? "" : name === "pick" ? "today" : name);
     const map = {
-      dashboard: () => viewDashboard(),
-      markets: () => viewMarkets(),
-      stocks: () => viewDiscover("stocks", query),
-      etfs: () => viewDiscover("etfs", query),
-      funds: () => viewMutualFunds(query),
-      indices: () => viewDiscover("indices", query),
-      crypto: () => viewDiscover("crypto", query),
-      movers: () => viewMovers(query),
-      dividends: () => viewDiscover("dividends", query),
-      "high-growth": () => viewDiscover("high_growth", query),
-      value: () => viewDiscover("value", query),
-      ipo: () => viewIpos(),
-      coverage: () => viewCoverage(),
-      search: () => viewSearchPage(query),
-      watchlists: () => viewWatchlists(),
+      today: () => (param === "picks" ? viewPicks(query) : viewToday()),
+      stocks: () => {
+        if (param === "screener") return viewScreener(query);
+        if (param === "compare") return viewCompareNew(query);
+        if (param === "watchlists") return viewWatchlists();
+        if (param === "performance") return viewPickPerformance();
+        return viewDiscover("stocks", query);
+      },
+      intraday: () => viewIntraday(),
+      learn: () => (param === "paper" ? viewPaper() : viewLearn()),
       portfolio: () => viewPortfolio(),
-      ai: () => viewAI(),
-      screener: () => viewScreener(query),
-      sectors: () => viewSectors(),
-      lab: () => viewLab(),
-      news: () => viewNews(),
-      paper: () => viewPaper(),
-      predictions: () => viewPredictions(),
-      models: () => viewModels(),
-      settings: () => viewSettings(),
-      picks: () => viewPicks(query),
+      settings: () => (param === "advanced" ? viewAdvanced(sub || "models") : viewSettings()),
       pick: () => viewPick(param),
-      "pick-performance": () => viewPickPerformance(),
       asset: () => viewAsset(param, query),
-      compare: () => viewCompareNew(query),
+      search: () => viewSearchPage(query),
     };
     try {
-      if (!map[name]) { setView('<div class="card"><h2>Page not found</h2><a href="#/dashboard">Go to dashboard</a></div>'); return; }
+      if (!map[name]) { setView('<div class="card"><h2>Page not found</h2><a href="#/today">Go to Today</a></div>'); return; }
       await map[name]();
       window.scrollTo(0, 0);
     } catch (e) {

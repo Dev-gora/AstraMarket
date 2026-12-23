@@ -698,7 +698,6 @@ def dashboard(db: Any, settings: dict[str, Any]) -> dict[str, Any]:
         "watchlist": {"items": watch_items[:12], "watchlists": [{"id": w["id"], "name": w["name"], "count": len(w["items"])} for w in watchlists]},
         "portfolio": {
             "INR": _portfolio_brief(pf["currencies"].get("INR")),
-            "USDT": _portfolio_brief(pf["currencies"].get("USDT")),
             "protected_savings": pf.get("protected_savings"),
         },
         "ai_insights": insights,

@@ -23,7 +23,7 @@ from app.services import picks_service  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Refresh the Financer AI Stock Picks engine.")
+    parser = argparse.ArgumentParser(description="Refresh the AstraMarket AI Stock Picks engine.")
     parser.add_argument("--evaluate-only", action="store_true", help="Only track open picks against stored bars; do not scan")
     parser.add_argument("--no-scan", action="store_true", help="Build picks from fresh analysis without saving a new scan run")
     args = parser.parse_args()

@@ -1,42 +1,25 @@
-"""Universal search: instruments, sectors, mutual funds, IPOs and app pages, with suggestions."""
+"""Universal search: instruments, sectors and app pages, with suggestions."""
 
 from __future__ import annotations
 
 import json
 from typing import Any
 
-from . import ipo_service, mutual_fund_service
-
 PAGES: list[dict[str, str]] = [
-    {"label": "Compare stocks", "keywords": "compare comparison vs peer", "href": "#/compare"},
-    {"label": "AI Stock Picks", "keywords": "picks recommendations buy watch avoid ai stock picks", "href": "#/picks"},
-    {"label": "Pick Performance", "keywords": "performance tracking win rate picks history", "href": "#/pick-performance"},
-    {"label": "All Stocks", "keywords": "stocks all stocks nse companies explorer", "href": "#/stocks"},
-    {"label": "ETFs", "keywords": "etf exchange traded fund niftybees goldbees", "href": "#/etfs"},
-    {"label": "Mutual Funds", "keywords": "mutual funds mf sip nav amfi", "href": "#/funds"},
-    {"label": "Indices", "keywords": "indices nifty bank nifty sensex index", "href": "#/indices"},
-    {"label": "Cryptocurrency", "keywords": "crypto bitcoin ethereum solana xrp", "href": "#/crypto"},
-    {"label": "Movers and Trending", "keywords": "gainers losers most active trending movers", "href": "#/movers"},
-    {"label": "Dividend Stocks", "keywords": "dividend yield income stocks", "href": "#/dividends"},
-    {"label": "High-Growth Companies", "keywords": "growth high growth companies", "href": "#/high-growth"},
-    {"label": "Value Stocks", "keywords": "value undervalued cheap pe pb", "href": "#/value"},
-    {"label": "IPO and New Listings", "keywords": "ipo new listing upcoming issue", "href": "#/ipo"},
-    {"label": "Sector Analysis", "keywords": "sectors industries sector analysis", "href": "#/sectors"},
-    {"label": "Market Screener", "keywords": "screener filter screen", "href": "#/screener"},
-    {"label": "Market Lab", "keywords": "lab regime volatility breakouts", "href": "#/lab"},
-    {"label": "News and Sentiment", "keywords": "news headlines sentiment", "href": "#/news"},
-    {"label": "AI Intelligence", "keywords": "ai views scores analysis", "href": "#/ai"},
-    {"label": "Model Performance", "keywords": "models forecasts accuracy replay", "href": "#/models"},
-    {"label": "Paper Trading", "keywords": "paper trading simulated orders", "href": "#/paper"},
-    {"label": "Portfolio and Holdings", "keywords": "portfolio holdings my stocks", "href": "#/portfolio"},
-    {"label": "Watchlists", "keywords": "watchlist saved list", "href": "#/watchlists"},
-    {"label": "Data Sources and Coverage", "keywords": "data providers coverage sources limits", "href": "#/coverage"},
+    {"label": "Today", "keywords": "today market now home dashboard movers sectors", "href": "#/today"},
+    {"label": "AI Stock Picks", "keywords": "picks recommendations buy watch avoid ai stock picks", "href": "#/today/picks"},
+    {"label": "Stocks", "keywords": "stocks all stocks nse companies explorer", "href": "#/stocks"},
+    {"label": "Market Screener", "keywords": "screener filter screen", "href": "#/stocks/screener"},
+    {"label": "Compare stocks", "keywords": "compare comparison vs peer", "href": "#/stocks/compare"},
+    {"label": "Watchlists", "keywords": "watchlist saved list", "href": "#/stocks/watchlists"},
+    {"label": "Track record", "keywords": "performance tracking win rate picks history", "href": "#/stocks/performance"},
+    {"label": "Intraday and F&O", "keywords": "intraday f&o futures options", "href": "#/intraday"},
+    {"label": "My Portfolio", "keywords": "portfolio holdings my stocks", "href": "#/portfolio"},
+    {"label": "Learn and Practice", "keywords": "learn practice paper trading guide help", "href": "#/learn"},
+    {"label": "Paper Trading", "keywords": "paper trading simulated orders", "href": "#/learn/paper"},
     {"label": "Settings and Profile", "keywords": "settings profile cash risk backup", "href": "#/settings"},
+    {"label": "Advanced", "keywords": "advanced models predictions data sources coverage", "href": "#/settings/advanced"},
 ]
-
-
-def _instrument_href(row: dict[str, Any]) -> str:
-    return "#/asset/" + row["id"]
 
 
 def universal_search(db: Any, query: str, limit: int = 8) -> dict[str, Any]:
@@ -62,10 +45,10 @@ def universal_search(db: Any, query: str, limit: int = 8) -> dict[str, Any]:
     inst_items: list[dict[str, Any]] = []
     for r in rows:
         meta = json.loads(r.pop("metadata_json") or "{}")
-        cls = meta.get("asset_class") or ("CRYPTO" if r["market"] == "CRYPTO" else "STOCK")
+        cls = meta.get("asset_class") or ("INDEX" if r["market"] == "IN_INDEX" else "STOCK")
         if meta.get("demo"):
             continue
-        label = {"STOCK": "Stock", "ETF": "ETF", "INDEX": "Index", "CRYPTO": "Crypto"}.get(cls, cls)
+        label = {"STOCK": "Stock", "ETF": "ETF", "INDEX": "Index"}.get(cls, cls)
         inst_items.append(
             {
                 "id": r["id"],
@@ -83,7 +66,7 @@ def universal_search(db: Any, query: str, limit: int = 8) -> dict[str, Any]:
         if len(inst_items) >= limit * 2:
             break
     if inst_items:
-        groups.append({"key": "instruments", "title": "Stocks, ETFs, indices and crypto", "items": inst_items[: limit * 2]})
+        groups.append({"key": "instruments", "title": "Stocks and indices", "items": inst_items[: limit * 2]})
 
     # Sectors.
     sec_rows = db.query(
@@ -101,32 +84,7 @@ def universal_search(db: Any, query: str, limit: int = 8) -> dict[str, Any]:
             {
                 "key": "sectors",
                 "title": "Sectors and industries",
-                "items": [{"type": "SECTOR", "label": s["sector"], "sub": f"Sector | {s['n']} supported stocks", "href": "#/sectors"} for s in sec_rows],
-            }
-        )
-
-    # Mutual funds (only when a NAV snapshot exists).
-    mf = mutual_fund_service.list_funds(db, {"q": q, "limit": min(limit, 5)})
-    if mf["funds"]:
-        groups.append(
-            {
-                "key": "mutual_funds",
-                "title": "Mutual funds (latest NAV from AMFI)",
-                "items": [
-                    {"type": "FUND", "label": f["name"], "sub": f"{f['plan'] or ''} {f['option'] or ''} | {f['amc']} | NAV {f['nav']}", "href": "#/funds?code=" + f["code"], "meta": f.get("nav_date")}
-                    for f in mf["funds"]
-                ],
-            }
-        )
-
-    # IPOs.
-    ipo_rows = db.query("SELECT id, symbol, company_name, status, issue_price FROM ipo_issues WHERE company_name LIKE ? OR COALESCE(symbol,'') LIKE ? ORDER BY company_name LIMIT ?", (like, like, limit))
-    if ipo_rows:
-        groups.append(
-            {
-                "key": "ipos",
-                "title": "IPOs and new listings",
-                "items": [{"type": "IPO", "label": r["company_name"], "sub": f"IPO | {r.get('status') or ''} | {r.get('issue_price') or 'Price band not listed'}", "href": "#/ipo"} for r in ipo_rows],
+                "items": [{"type": "SECTOR", "label": s["sector"], "sub": f"Sector | {s['n']} stocks", "href": "#/today"} for s in sec_rows],
             }
         )
 
@@ -141,7 +99,7 @@ def universal_search(db: Any, query: str, limit: int = 8) -> dict[str, Any]:
         "groups": groups,
         "total": total,
         "results": [it for it in inst_items],
-        "note": "Search covers stored instruments, sectors, mutual funds with a stored AMFI snapshot, IPOs and app pages.",
+        "note": "Search covers stored instruments, sectors and app pages.",
     }
 
 
@@ -160,15 +118,13 @@ def suggestions(db: Any) -> dict[str, Any]:
     except Exception:
         inst = []
     quick = [
-        {"label": "AI Stock Picks", "href": "#/picks"},
-        {"label": "Compare stocks", "href": "#/compare"},
-        {"label": "Top gainers and losers", "href": "#/movers"},
-        {"label": "Mutual funds", "href": "#/funds"},
-        {"label": "IPO and new listings", "href": "#/ipo"},
+        {"label": "Today", "href": "#/today"},
+        {"label": "AI Stock Picks", "href": "#/today/picks"},
+        {"label": "Stocks", "href": "#/stocks"},
+        {"label": "My Portfolio", "href": "#/portfolio"},
     ]
     return {
         "trending": inst,
         "trending_note": "Ranked from real stored volume spikes and recent price moves. Not a forecast.",
         "quick_links": quick,
-        "coverage": {"funds": mutual_fund_service.meta(db)["available"], "ipos": ipo_service.list_ipos(db)["available"]},
     }

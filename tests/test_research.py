@@ -1,12 +1,10 @@
-"""Research and discovery tests: fundamentals, AMFI funds, IPOs, search, discovery, AI explanations, compare and API."""
+"""Research and discovery tests: fundamentals, search, discovery, AI explanations, compare and API."""
 from __future__ import annotations
-
-from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.adapters.data import amfi, fundamentals as fb_adapter, nse, providers
+from app.adapters.data import fundamentals as fb_adapter, providers
 from app.adapters.database import Database
 from app.core import fundamentals as fb_core
 from app.core.models import Instrument
@@ -15,8 +13,6 @@ from app.services import (
     explain_service,
     explore_service,
     fundamentals_service,
-    ipo_service,
-    mutual_fund_service,
     screener_service,
     search_service,
     scan_service,
@@ -106,7 +102,7 @@ def test_core_derive_ratios_flags_and_missing() -> None:
     assert fb_core.format_inr(1234567.8, 0) == "1,234,568" and fb_core.format_inr(None) == "-"
 
 
-def test_parsers_for_fundamentals_amfi_ipo_and_providers() -> None:
+def test_parsers_for_fundamentals_and_providers() -> None:
     parsed = fb_adapter.parse_timeseries(_timeseries_payload())
     assert parsed["currency"] == "INR"
     assert [a["date"] for a in parsed["annual"]] == ["2023-03-31", "2024-03-31", "2025-03-31", "2026-03-31"]
@@ -119,31 +115,6 @@ def test_parsers_for_fundamentals_amfi_ipo_and_providers() -> None:
     with pytest.raises(ValueError):
         fb_adapter.parse_timeseries([])
 
-    nav_text = "\n".join(
-        [
-            "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date",
-            "Open Ended Schemes(Debt Scheme - Liquid Fund)",
-            "Test AMC Mutual Fund",
-            "100001;INF000000001;INF000000002;Test Liquid Fund - Direct Plan - Growth;Direct;Growth;100.1234;18-Dec-2026",
-            "100002;-;-;Test Closed Fund - Regular - IDCW;Regular;IDCW;10.5;18-Dec-2026",
-            "Close Ended Schemes(Close Ended Schemes)",
-            "100003;INF000000003;-;Closed Scheme;Regular;Growth;12.0;18-Dec-2026",
-        ]
-    )
-    p = amfi.parse_navall(nav_text)
-    assert p["latest_date"] == "18-Dec-2026"
-    assert p["sections"] == 2
-    assert len(p["schemes"]) == 2 and [x["code"] for x in p["schemes"]] == ["100001", "100002"]
-    only = p["schemes"][0]
-    assert only["code"] == "100001" and only["amc"] == "Test AMC Mutual Fund" and only["category"] == "Debt Scheme - Liquid Fund"
-    assert only["plan"] == "Direct" and only["option"] == "Growth" and float(only["nav"]) == pytest.approx(100.1234)
-    assert only["isin"] == "INF000000001"
-
-    issues = nse.parse_ipo_list([{"companyName": "Eco Fuel Ltd", "symbol": "ECO", "status": "Forthcoming", "issuePrice": "Rs.102 to Rs.108", "issueSize": "Rs 500 Cr", "issueType": "Book Building", "segment": "Equity", "issueStartDate": "01-Jan-2027", "issueEndDate": "05-Jan-2027"}, {"symbol": "NOCOMPANY"}])
-    assert len(issues) == 1 and issues[0]["company_name"] == "Eco Fuel Ltd" and issues[0]["start_date"] == "01-Jan-2027"
-    with pytest.raises(ValueError):
-        nse.parse_ipo_list({"not": "a list"})
-
     pl = providers.provider_list()
     assert any(p["key"] == "yahoo_chart" for p in pl["providers"])
     assert any(p["key"] == "groww" and p["status"] == "NOT_CONNECTED" for p in pl["providers"])
@@ -151,49 +122,7 @@ def test_parsers_for_fundamentals_amfi_ipo_and_providers() -> None:
 
 
 # ---------------------------------------------------------------- services
-def test_mutual_fund_service_refresh_filter_and_detail(tmp_db) -> None:
-    empty = mutual_fund_service.meta(tmp_db)
-    assert empty["available"] is False
-    with pytest.raises(ValueError):
-        mutual_fund_service.refresh_mutual_funds(tmp_db, client=type("C", (), {"get": lambda self, url: Resp(text="nothing here")})())
-    body = "\n".join(
-        [
-            "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date",
-            "Open Ended Schemes(Equity Scheme - Large Cap Fund)",
-            "Alpha AMC",
-            "101;INF1;INF2;Alpha Large Cap Fund - Direct - Growth;Direct;Growth;55.5;18-Dec-2026",
-            "102;INF3;-;Alpha Large Cap Fund - Regular - IDCW;Regular;IDCW;40.25;18-Dec-2026",
-        ]
-    )
-
-    class Client:
-        def get(self, url: str, headers=None):
-            assert "amfiindia.com" in url
-            return Resp(text=body)
-
-    res = mutual_fund_service.refresh_mutual_funds(tmp_db, client=Client())
-    assert res["status"] == "DONE" and res["schemes"] == 2 and res["nav_date"] == "18-Dec-2026"
-    listed = mutual_fund_service.list_funds(tmp_db, {"q": "alpha", "plan": "Direct"})
-    assert listed["total"] == 1 and listed["funds"][0]["code"] == "101"
-    assert "Equity Scheme - Large Cap Fund" in listed["filters"]["categories"]
-    detail = mutual_fund_service.fund_detail(tmp_db, "102")
-    assert detail and float(detail["fund"]["nav"]) == pytest.approx(40.25)
-    assert any("Latest NAV only" in x for x in detail["limitations"])
-    assert mutual_fund_service.fund_detail(tmp_db, "999") is None
-
-
-def test_ipo_and_fundamentals_services(tmp_db) -> None:
-    class IpoClient:
-        def get(self, url: str, headers=None):
-            assert "nseindia" in url
-            return Resp(payload=[{"companyName": "Sagar Defence Ltd", "symbol": "SAGAR", "status": "Forthcoming", "issuePrice": "Rs.93 to Rs.98"}])
-
-    out = ipo_service.refresh_ipos(tmp_db, client=IpoClient(), now=datetime(2026, 12, 19, tzinfo=timezone.utc))
-    assert out["issues"] == 1
-    listed = ipo_service.list_ipos(tmp_db)
-    assert listed["available"] is True and listed["count"] == 1
-    assert listed["issues"][0]["company_name"] == "Sagar Defence Ltd"
-
+def test_fundamentals_service(tmp_db) -> None:
     class FundClient:
         def get(self, url: str, headers=None):
             return Resp(payload=_timeseries_payload("TESTA"))
@@ -284,17 +213,13 @@ def test_discovery_search_and_suggestions(tmp_db) -> None:
     assert gainers["rows"] and gainers["rows"][0]["change_pct"] >= gainers["rows"][-1]["change_pct"]
     losers = explore_service.discover(tmp_db, "losers", {"limit": 5})
     assert losers["rows"][0]["change_pct"] <= losers["rows"][-1]["change_pct"]
-    value = explore_service.discover(tmp_db, "value", {"limit": 10})
-    assert value["total"] == 1 and value["rows"][0]["symbol"] == "TESTA"
-    growth = explore_service.discover(tmp_db, "high_growth", {"limit": 10})
-    assert growth["total"] == 1 and growth["rows"][0]["growth_flag"] is True
-    assert explore_service.discover(tmp_db, "etfs")["total"] == 1
-    assert explore_service.discover(tmp_db, "indices")["total"] == 1
     assert explore_service.discover(tmp_db, "trending")["total"] == 3
-    with pytest.raises(ValueError):
-        explore_service.discover(tmp_db, "nope")
+    for gone in ("nope", "crypto", "etfs", "value", "high_growth", "dividends"):
+        with pytest.raises(ValueError):
+            explore_service.discover(tmp_db, gone)
     cov = explore_service.coverage(tmp_db)
-    assert cov["stock_universe"] == 3 and cov["stocks_with_fundamentals"] == 1 and cov["instruments_with_prices"]["ETF"] == 1
+    assert cov["stock_universe"] == 3 and cov["stocks_with_fundamentals"] == 1
+    assert "mutual_funds" not in cov and "ipos" not in cov
 
     res = search_service.universal_search(tmp_db, "TESTA")
     assert res["groups"][0]["items"][0]["symbol"] == "TESTA"
@@ -317,14 +242,11 @@ def test_research_api_endpoints(tmp_db, tmp_path, settings) -> None:
             return Resp(payload=_timeseries_payload("TESTA"))
 
     fundamentals_service.refresh_fundamentals(tmp_db, "ins_nse_TESTA", client=FundClient())
-    body = "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date\nOpen Ended Schemes(Equity Scheme - Large Cap Fund)\nAlpha AMC\n101;INF1;-;Alpha Fund - Direct - Growth;Direct;Growth;55.5;18-Dec-2026\n"
-    mutual_fund_service.refresh_mutual_funds(tmp_db, client=type("C", (), {"get": lambda self, url: Resp(text=body)})())
-    ipo_service.refresh_ipos(tmp_db, client=type("C", (), {"get": lambda self, url, headers=None: Resp(payload=[{"companyName": "Eco Ltd", "status": "Forthcoming"}])})())
     app = create_app(db_path=None, token="test-token", settings=settings)
     app.state.db = tmp_db  # use the seeded test database
     headers = {"X-App-Token": "test-token"}
     with TestClient(app) as c:
-        for path in ("/api/search?q=TEST", "/api/search/suggestions", "/api/discover?view=stocks", "/api/providers", "/api/mutual-funds", "/api/ipos", "/api/assets/ins_nse_TESTA/explain", "/api/assets/ins_nse_TESTA/fundamentals", "/api/compare?ids=ins_nse_TESTA,ins_nse_TESTB"):
+        for path in ("/api/search?q=TEST", "/api/search/suggestions", "/api/discover?view=stocks", "/api/providers", "/api/assets/ins_nse_TESTA/explain", "/api/assets/ins_nse_TESTA/fundamentals", "/api/compare?ids=ins_nse_TESTA,ins_nse_TESTB"):
             assert c.get(path, headers=headers).status_code == 200, path
         assert c.get("/api/search?q=TEST").status_code == 401
         assert c.get("/api/discover?view=bad", headers=headers).status_code == 400
@@ -334,9 +256,6 @@ def test_research_api_endpoints(tmp_db, tmp_path, settings) -> None:
         assert disc["total"] == 2 and any(r["symbol"] == "TESTB" for r in disc["rows"])
         ex = c.get("/api/assets/ins_nse_TESTA/explain", headers=headers).json()
         assert len(ex["answers"]) == 10
-        fund = c.get("/api/mutual-funds/101", headers=headers).json()
-        assert fund["fund"]["name"].startswith("Alpha Fund")
-        assert c.get("/api/mutual-funds/nope", headers=headers).status_code == 404
         providers_res = c.get("/api/providers", headers=headers).json()
         assert providers_res["coverage"]["stocks_with_fundamentals"] == 1
         cmp_res = c.get("/api/compare?ids=ins_nse_TESTA,ins_nse_TESTB", headers=headers).json()

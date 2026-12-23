@@ -64,10 +64,7 @@ def load_engine(db: Database, account_id: str) -> PaperAccount:
 
 def ensure_main_accounts(db: Database, settings: dict[str, Any]) -> list[dict[str, Any]]:
     risk = settings["risk"]
-    wanted = [
-        ("acc_main_inr", "Paper Main (INR)", "INR", str(risk.get("capital_inr", "100000"))),
-        ("acc_main_usdt", "Paper Main (USDT)", "USDT", str(risk.get("capital_usdt", "1000"))),
-    ]
+    wanted = [("acc_main_inr", "Paper Main (INR)", "INR", str(risk.get("capital_inr", "100000")))]
     now = iso(utcnow())
     for acc_id, name, currency, starting in wanted:
         existing = db.query_one("SELECT id FROM paper_accounts WHERE id=?", (acc_id,))

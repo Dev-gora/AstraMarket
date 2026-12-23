@@ -1,7 +1,7 @@
 """Run a historical replay with saved predictions and scored outcomes.
 
 Usage:
-    python scripts/replay.py [--start 2023-01-03] [--end YYYY-MM-DD] [--step 5] [--horizons 5] [--markets IN_STOCK,CRYPTO]
+    python scripts/replay.py [--start 2023-01-03] [--end YYYY-MM-DD] [--step 5] [--horizons 5] [--markets IN_STOCK]
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ from app.services import replay_service  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run a Financer historical replay.")
+    parser = argparse.ArgumentParser(description="Run an AstraMarket historical replay.")
     parser.add_argument("--start", default=replay_service.DEFAULT_START)
     parser.add_argument("--end", default=None)
     parser.add_argument("--step", type=int, default=5)
-    parser.add_argument("--markets", default="IN_STOCK,CRYPTO")
+    parser.add_argument("--markets", default="IN_STOCK")
     parser.add_argument("--horizons", default="5")
     parser.add_argument("--limit-instruments", type=int, default=None)
     args = parser.parse_args()

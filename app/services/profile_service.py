@@ -232,16 +232,13 @@ def _holding_rows(db: Any) -> list[dict[str, Any]]:
 def portfolio(db: Any, settings: dict[str, Any], currency: str | None = None) -> dict[str, Any]:
     """Portfolio analytics with holdings, AI holding views, opportunities, and cash ideas.
 
-    No currency conversion is applied: INR and USDT are reported separately.
+    Indian stocks only. Values are in INR.
     """
     profile = get_profile(db)
     all_rows = _holding_rows(db)
     wanted = currency.upper() if currency else None
     buckets: dict[str, dict[str, Any]] = {}
-    for cur, cash, tol in (
-        ("INR", profile["available_cash_inr"], profile["risk_tolerance"]),
-        ("USDT", profile["available_cash_usdt"], profile["risk_tolerance"]),
-    ):
+    for cur, cash, tol in (("INR", profile["available_cash_inr"], profile["risk_tolerance"]),):
         if wanted and cur != wanted:
             continue
         rows = [r for r in all_rows if (("USDT" if r["market"] == "CRYPTO" else "INR") == cur)]
@@ -397,6 +394,6 @@ def portfolio(db: Any, settings: dict[str, Any], currency: str | None = None) ->
         "profile": {k: v for k, v in profile.items() if k not in ("protected_savings",)},
         "protected_savings": profile["protected_savings"],
         "currencies": buckets,
-        "note": "INR and USDT values are kept separate. No currency conversion is assumed. Actions on holdings are separate from new-purchase ideas.",
+        "note": "All values are in INR. Actions on holdings are separate from new-purchase ideas.",
         "paper_only": True,
     }

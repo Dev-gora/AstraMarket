@@ -1,10 +1,10 @@
-"""Download real daily market data into the local Financer database.
+"""Download real daily market data into the local AstraMarket database.
 
-Sources: NSE NIFTY 50 list, Yahoo Finance daily adjusted bars (stocks, ETFs, index, crypto),
+Sources: NSE NIFTY Total Market list, Yahoo Finance daily adjusted bars (stocks and indices),
 Google News RSS (optional headlines).
 
 Usage:
-    python scripts/update_data.py [--years 10] [--limit N] [--no-crypto] [--no-etfs] [--news]
+    python scripts/update_data.py [--years 10] [--limit N] [--no-stocks] [--news]
 """
 
 from __future__ import annotations
@@ -23,12 +23,10 @@ from app.services import market_data_service, news_service, picks_service, scan_
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Update Financer market data from public sources.")
+    parser = argparse.ArgumentParser(description="Update AstraMarket market data from public sources.")
     parser.add_argument("--years", type=float, default=10.0, help="Years of history for new instruments")
     parser.add_argument("--limit", type=int, default=None, help="Limit number of instruments updated")
-    parser.add_argument("--no-crypto", action="store_true", help="Skip BTC and ETH")
-    parser.add_argument("--no-etfs", action="store_true", help="Skip ETFs")
-    parser.add_argument("--no-stocks", action="store_true", help="Skip NIFTY 50 stocks")
+    parser.add_argument("--no-stocks", action="store_true", help="Skip Indian stocks")
     parser.add_argument("--news", action="store_true", help="Also refresh headlines for stored instruments")
     parser.add_argument("--no-picks", action="store_true", help="Skip the AI Stock Picks refresh after the data update")
     args = parser.parse_args()
@@ -45,8 +43,6 @@ def main() -> int:
             settings,
             years=args.years,
             include_stocks=not args.no_stocks,
-            include_crypto=not args.no_crypto,
-            include_etfs=not args.no_etfs,
             limit=args.limit,
             progress=progress,
         )

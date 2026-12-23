@@ -33,7 +33,7 @@ ALLOWED_HOSTS_DEFAULT = {
     "www.nseindia.in",
 }
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
-USER_AGENT = "Financer/0.1 (personal learning tool; contact: local user)"
+USER_AGENT = "AstraMarket/0.1 (personal learning tool; contact: local user)"
 
 
 class SourceHttpError(Exception):

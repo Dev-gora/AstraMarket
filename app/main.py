@@ -27,9 +27,7 @@ from .services import (
     explain_service,
     explore_service,
     fundamentals_service,
-    ipo_service,
     market_data_service,
-    mutual_fund_service,
     search_service,
     model_service,
     news_service,
@@ -128,8 +126,6 @@ class DataUpdateRequest(BaseModel):
     years: float | None = None
     limit: int | None = None
     include_stocks: bool = True
-    include_crypto: bool = True
-    include_etfs: bool = True
 
 
 class TrainRequest(BaseModel):
@@ -165,7 +161,7 @@ def create_app(
     settings = settings or load_settings()
     path = Path(db_path) if db_path else default_data_dir() / "financer.db"
     token = token or secrets.token_urlsafe(24)
-    app = FastAPI(title="Financer", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="AstraMarket", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.db_path = path
     app.state.db = Database(path)
     app.state.token = token
@@ -540,8 +536,6 @@ def create_app(
             request.app.state.settings,
             years=body.years or 10.0,
             include_stocks=body.include_stocks,
-            include_crypto=body.include_crypto,
-            include_etfs=body.include_etfs,
             limit=body.limit,
         )
         if body.limit is None and result.get("status") in ("DONE", "PARTIAL"):
@@ -558,7 +552,7 @@ def create_app(
 
     @app.post("/api/models/train", dependencies=[Depends(require_token)])
     async def train_models(body: TrainRequest, request: Request) -> dict[str, Any]:
-        markets = tuple(body.markets) if body.markets else ("IN_STOCK", "CRYPTO")
+        markets = tuple(body.markets) if body.markets else ("IN_STOCK",)
         horizons = tuple(body.horizons) if body.horizons else model_service.HORIZONS
         return model_service.train_all(db(request), request.app.state.settings, markets=markets, horizons=horizons, algorithm=body.algorithm)
 
@@ -582,7 +576,7 @@ def create_app(
             start_date=body.start_date or replay_service.DEFAULT_START,
             end_date=body.end_date,
             step_bars=body.step_bars,
-            markets=tuple(body.markets) if body.markets else ("IN_STOCK", "CRYPTO"),
+            markets=tuple(body.markets) if body.markets else ("IN_STOCK",),
             horizons=tuple(body.horizons) if body.horizons else (5,),
             limit_instruments=body.limit_instruments,
         )
@@ -649,35 +643,6 @@ def create_app(
             return fundamentals_service.refresh_fundamentals(d, instrument_id)
         except Exception as exc:
             raise ApiError(502, "FUNDAMENTALS_SOURCE_ERROR", f"Could not load fundamentals: {exc}") from exc
-
-    @app.get("/api/mutual-funds", dependencies=[Depends(require_token)])
-    async def mutual_funds(request: Request) -> dict[str, Any]:
-        return mutual_fund_service.list_funds(db(request), dict(request.query_params))
-
-    @app.post("/api/mutual-funds/refresh", dependencies=[Depends(require_token)])
-    async def mutual_funds_refresh(request: Request) -> dict[str, Any]:
-        try:
-            return mutual_fund_service.refresh_mutual_funds(db(request))
-        except Exception as exc:
-            raise ApiError(502, "AMFI_SOURCE_ERROR", f"Could not load the AMFI NAV file: {exc}") from exc
-
-    @app.get("/api/mutual-funds/{code}", dependencies=[Depends(require_token)])
-    async def mutual_fund_detail(code: str, request: Request) -> dict[str, Any]:
-        item = mutual_fund_service.fund_detail(db(request), code)
-        if not item:
-            raise ApiError(404, "FUND_NOT_FOUND", "This mutual fund scheme was not found in the stored AMFI snapshot")
-        return item
-
-    @app.get("/api/ipos", dependencies=[Depends(require_token)])
-    async def ipos(request: Request) -> dict[str, Any]:
-        return ipo_service.list_ipos(db(request))
-
-    @app.post("/api/ipos/refresh", dependencies=[Depends(require_token)])
-    async def ipos_refresh(request: Request) -> dict[str, Any]:
-        try:
-            return ipo_service.refresh_ipos(db(request))
-        except Exception as exc:
-            raise ApiError(502, "IPO_SOURCE_ERROR", f"Could not load the NSE IPO list: {exc}") from exc
 
     # ------------------------------------------------------------------ AI stock picks
     @app.post("/api/picks/refresh", dependencies=[Depends(require_token)])
@@ -764,7 +729,7 @@ def main() -> None:
     app = create_app(settings=settings)
     data_dir = Path(app.state.db_path).parent
     log_path = setup_logging(data_dir)
-    print(f"Financer {__version__} is starting (paper trading only).")
+    print(f"AstraMarket {__version__} is starting (paper trading only).")
     print(f"Open this address in your browser: http://127.0.0.1:{port}/?token={app.state.token}")
     print(f"Data folder: {data_dir}")
     print(f"Log file: {log_path}")

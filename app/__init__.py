@@ -1,4 +1,4 @@
-"""Financer — local-first market analysis and investment learning app.
+"""AstraMarket — beginner-friendly Indian market research and paper-trading app.
 
 Paper trading only. There is no real-order code path in this package.
 """

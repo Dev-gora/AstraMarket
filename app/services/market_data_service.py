@@ -1,9 +1,8 @@
-"""Real market data ingestion: NSE NIFTY 50 list, Yahoo daily history, ETFs, crypto.
+"""Real market data ingestion: NSE index lists and Yahoo daily history for Indian stocks.
 
 - Source of history: Yahoo Finance public chart endpoint (unofficial, free, no key).
-- Constituent list: NSE ind_nifty50list.csv (current constituents only -> survivorship bias).
-- Crypto history is also from Yahoo (BTC-USD / ETH-USD), tagged source YAHOO. Trades are
-  simulated on paper accounts at CoinDCX venue rules.
+- Constituent list: NSE NIFTY Total Market / NIFTY 50 list (current members only -> survivorship bias).
+- Extra NSE indices are stored as benchmarks.
 - Existing rows are never overwritten; updates only append new bars.
 """
 
@@ -34,22 +33,6 @@ INDEXES = [
 ]
 NSE_HEADERS = {"Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.nseindia.com/"}
 YAHOO_SOURCE = yahoo.SOURCE_YAHOO
-
-ETFS = [
-    ("NIFTYBEES", "Nippon India ETF Nifty 50 BeES"),
-    ("GOLDBEES", "Nippon India ETF Gold BeES"),
-    ("JUNIORBEES", "Nippon India ETF Nifty Next 50 Junior BeES"),
-]
-CRYPTO = [
-    ("BTC", "BTC-USD", "Bitcoin"),
-    ("ETH", "ETH-USD", "Ethereum"),
-    ("SOL", "SOL-USD", "Solana"),
-    ("XRP", "XRP-USD", "XRP"),
-    ("BNB", "BNB-USD", "BNB"),
-    ("DOGE", "DOGE-USD", "Dogecoin"),
-    ("ADA", "ADA-USD", "Cardano"),
-]
-
 
 def _id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:20]}"
@@ -86,47 +69,6 @@ def stock_instrument(row: dict[str, str]) -> Instrument:
         qty_step=D("1"),
         min_qty=D("1"),
         metadata={"asset_class": "STOCK", "yahoo_symbol": f"{symbol}.NS", "isin": row.get("isin") or None, "source": YAHOO_SOURCE},
-    )
-
-
-def etf_instrument(symbol: str, name: str) -> Instrument:
-    return Instrument(
-        id=f"ins_nse_etf_{symbol}",
-        market="IN_STOCK",
-        exchange="NSE",
-        symbol=symbol,
-        name=name,
-        currency="INR",
-        sector="ETF",
-        tick_size=D("0.05"),
-        qty_step=D("1"),
-        min_qty=D("1"),
-        metadata={"asset_class": "ETF", "yahoo_symbol": f"{symbol}.NS", "source": YAHOO_SOURCE},
-    )
-
-
-def crypto_instrument(base: str, yahoo_symbol: str, name: str) -> Instrument:
-    return Instrument(
-        id=f"ins_coindcx_{base.lower()}_usdt",
-        market="CRYPTO",
-        exchange="COINDCX",
-        symbol=f"{base}_USDT",
-        name=name,
-        currency="USDT",
-        timezone="UTC",
-        sector="Crypto",
-        tick_size=D("0.01"),
-        qty_step=D("0.0001"),
-        min_qty=D("0.0001"),
-        min_value=D("1"),
-        metadata={
-            "asset_class": "CRYPTO",
-            "base_asset": base,
-            "quote_asset": "USDT",
-            "yahoo_symbol": yahoo_symbol,
-            "venue": "COINDCX",
-            "data_source": YAHOO_SOURCE,
-        },
     )
 
 
@@ -249,15 +191,13 @@ def update_market_data(
     *,
     years: float = 10.0,
     include_stocks: bool = True,
-    include_crypto: bool = True,
-    include_etfs: bool = True,
     limit: int | None = None,
     client: GuardedHttpClient | None = None,
     sleep_seconds: float = 0.1,
     progress: Callable[[dict[str, Any]], None] | None = None,
     now: Any = None,
 ) -> dict[str, Any]:
-    """Download and store daily history for NSE indices, the NSE stock universe, ETFs and crypto."""
+    """Download and store daily history for NSE indices and the NSE stock universe."""
     now = now or utcnow()
     own = client is None
     client = client or GuardedHttpClient(timeout=30.0, max_retries=2)
@@ -298,14 +238,6 @@ def update_market_data(
                     if inst.market == "IN_STOCK" and inst.metadata.get("asset_class") == "STOCK" and inst.metadata.get("yahoo_symbol"):
                         targets.append((inst, inst.metadata["yahoo_symbol"], "STOCK"))
                 notes.append("The NSE list download failed. Stored stock instruments were updated instead.")
-        if include_etfs:
-            for sym, name in ETFS:
-                inst = etf_instrument(sym, name)
-                targets.append((inst, inst.metadata["yahoo_symbol"], "ETF"))
-        if include_crypto:
-            for base, ysym, name in CRYPTO:
-                inst = crypto_instrument(base, ysym, name)
-                targets.append((inst, ysym, "CRYPTO"))
         if limit is not None and limit > 0:
             targets = targets[:limit]
 
@@ -347,7 +279,7 @@ def update_market_data(
             _id("job"),
             "DATA_UPDATE",
             status,
-            json.dumps({"years": years, "limit": limit, "include_crypto": include_crypto}),
+            json.dumps({"years": years, "limit": limit}),
             100,
             json.dumps({"updated": len(results), "errors": len(errors), "candles_inserted": summary["candles_inserted"]}),
             iso(now),
@@ -362,7 +294,7 @@ def data_status(db: Any) -> dict[str, Any]:
     instruments = db.query(
         "SELECT market, metadata_json, COUNT(*) AS n FROM instruments GROUP BY market, metadata_json"
     )
-    counts = {"stocks": 0, "etfs": 0, "indices": 0, "crypto": 0}
+    counts = {"stocks": 0, "indices": 0}
     for row in instruments:
         meta = json.loads(row["metadata_json"] or "{}")
         if meta.get("demo"):
@@ -370,12 +302,8 @@ def data_status(db: Any) -> dict[str, Any]:
         cls = meta.get("asset_class")
         if cls == "STOCK":
             counts["stocks"] += row["n"]
-        elif cls == "ETF":
-            counts["etfs"] += row["n"]
         elif cls == "INDEX":
             counts["indices"] += row["n"]
-        elif cls == "CRYPTO":
-            counts["crypto"] += row["n"]
     quality = db.query(
         "SELECT q.*, i.symbol FROM data_quality_reports q LEFT JOIN instruments i ON i.id=q.instrument_id ORDER BY q.rowid DESC LIMIT 12"
     )
@@ -395,7 +323,6 @@ def data_status(db: Any) -> dict[str, Any]:
         "notes": [
             "History comes from Yahoo Finance public daily data (adjusted for splits and dividends when supplied).",
             "The NSE constituent list gives current members only. Past membership is not available, so universe history has survivorship bias.",
-            "Crypto history uses Yahoo daily USD prices for 7 major coins. Paper crypto trades use CoinDCX style costs.",
         ],
     }
 

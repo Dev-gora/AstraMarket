@@ -375,7 +375,7 @@ def test_profile_holdings_watchlists_portfolio_and_search(tmp_db) -> None:
     assert linked["price_available"] is True and float(linked["value"]) > 0
     assert linked["weight_pct"] > 0
     assert any(i["symbol"] == "TESTA" for i in inr["holding_insights"])
-    assert "cash_suggestion" in inr and "USDT" in view["currencies"]
+    assert "cash_suggestion" in inr and "USDT" not in view["currencies"]
     assert profile_service.delete_holding(tmp_db, h["id"]) is True
     with pytest.raises(profile_service.ProfileError):
         profile_service.add_watchlist_item(tmp_db, wl["id"], "missing")
@@ -427,15 +427,15 @@ def test_market_data_update_with_fake_client(tmp_db, settings) -> None:
 
     res = market_data_service.update_market_data(tmp_db, settings, client=FakeClient(), sleep_seconds=0, years=2)
     assert res["status"] == "DONE"
-    assert res["updated"] == res["instruments"] == 17  # 6 indices + 1 stock + 3 ETFs + 7 crypto
+    assert res["updated"] == res["instruments"] == 7  # 6 indices + 1 stock
     assert tmp_db.query_one("SELECT COUNT(*) AS n FROM instruments WHERE metadata_json LIKE '%TESTONE%'")["n"] == 1
-    assert tmp_db.query_one("SELECT COUNT(*) AS n FROM candles")["n"] == 51
-    assert tmp_db.query_one("SELECT COUNT(*) AS n FROM data_quality_reports")["n"] == 17
-    assert tmp_db.query_one("SELECT COUNT(*) AS n FROM corporate_actions")["n"] == 17
+    assert tmp_db.query_one("SELECT COUNT(*) AS n FROM candles")["n"] == 21
+    assert tmp_db.query_one("SELECT COUNT(*) AS n FROM data_quality_reports")["n"] == 7
+    assert tmp_db.query_one("SELECT COUNT(*) AS n FROM corporate_actions")["n"] == 7
     second = market_data_service.update_market_data(tmp_db, settings, client=FakeClient(), sleep_seconds=0, years=2)
     assert second["candles_inserted"] == 0
     status = market_data_service.data_status(tmp_db)
-    assert status["universe"]["stocks"] == 1 and status["universe"]["crypto"] == 7
+    assert status["universe"]["stocks"] == 1 and "crypto" not in status["universe"]
 
 
 def test_replay_service_and_immutability(tmp_db, settings, tmp_path) -> None:

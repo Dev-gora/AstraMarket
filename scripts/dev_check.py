@@ -41,7 +41,7 @@ def _run(label: str, cmd: list[str]) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run Financer local quality checks.")
+    parser = argparse.ArgumentParser(description="Run AstraMarket local quality checks.")
     parser.add_argument("--static-only", action="store_true", help="Skip the pytest stage")
     args = parser.parse_args(argv)
 

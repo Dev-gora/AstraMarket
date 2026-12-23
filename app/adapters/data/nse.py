@@ -122,35 +122,6 @@ def parse_nifty50_list(text: str) -> list[dict[str, str]]:
     return out
 
 
-def parse_ipo_list(payload: Any) -> list[dict[str, Any]]:
-    """Parse the NSE all-upcoming-issues IPO JSON list into normalised rows."""
-    if not isinstance(payload, list):
-        raise ValueError("Not an NSE IPO list")
-    out: list[dict[str, Any]] = []
-    for raw in payload:
-        if not isinstance(raw, dict):
-            continue
-        company = str(raw.get("companyName") or "").strip()
-        if not company:
-            continue
-        symbol = str(raw.get("symbol") or "").strip() or None
-        out.append(
-            {
-                "symbol": symbol,
-                "company_name": company,
-                "status": str(raw.get("status") or "").strip() or None,
-                "issue_price": str(raw.get("issuePrice") or "").strip() or None,
-                "issue_size": str(raw.get("issueSize") or "").strip() or None,
-                "issue_type": str(raw.get("issueType") or "").strip() or None,
-                "segment": str(raw.get("segment") or "").strip() or None,
-                "start_date": str(raw.get("issueStartDate") or raw.get("orderStartDate") or "").strip() or None,
-                "end_date": str(raw.get("issueEndDate") or raw.get("orderEndDate") or "").strip() or None,
-                "raw": raw,
-            }
-        )
-    return out
-
-
 def parse_symbol_changes(text: str) -> list[dict[str, str]]:
     """Parse NSE symbolchange.csv into old/new symbol pairs."""
     out: list[dict[str, str]] = []

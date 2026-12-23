@@ -1,7 +1,6 @@
-"""Discovery service: browse all supported instruments, movers, trending, dividends, growth and value screens.
+"""Discovery service: browse Indian stocks, movers and trending names.
 
-All rows come from stored real data. Screens that need fundamentals list only stocks whose
-fundamentals are loaded, and say how many stocks could be checked.
+All rows come from stored real data. Fundamental ratios are shown only when loaded.
 """
 
 from __future__ import annotations
@@ -112,18 +111,11 @@ SORTS: dict[str, Any] = {
 }
 
 VIEWS: dict[str, dict[str, Any]] = {
-    "stocks": {"title": "All Supported Stocks", "subtitle": "Every Indian stock with stored daily prices and AI analysis. Not only AI-recommended names.", "classes": ["STOCK"]},
-    "etfs": {"title": "ETFs", "subtitle": "Exchange traded funds on NSE with real daily prices.", "classes": ["ETF"]},
-    "indices": {"title": "Indices", "subtitle": "NSE indices tracked with real daily bars. Indices are benchmarks, not directly traded here.", "classes": ["INDEX"]},
-    "crypto": {"title": "Cryptocurrency", "subtitle": "Major coins with daily USD prices from Yahoo. Paper trades use CoinDCX-style costs.", "classes": ["CRYPTO"]},
+    "stocks": {"title": "Indian Stocks", "subtitle": "Every Indian stock with stored daily prices. Not only AI-recommended names.", "classes": ["STOCK"]},
     "gainers": {"title": "Top Gainers", "subtitle": "Stocks with the largest day gains from stored end-of-day bars.", "classes": ["STOCK"], "default_sort": "change_pct", "preset": "gainers"},
     "losers": {"title": "Top Losers", "subtitle": "Stocks with the largest day falls from stored end-of-day bars.", "classes": ["STOCK"], "default_sort": "change_pct", "default_order": "asc", "preset": "losers"},
     "most_active": {"title": "Most Active Stocks", "subtitle": "Ranked by traded value on the latest stored session (price x volume).", "classes": ["STOCK"], "default_sort": "volume_value"},
     "trending": {"title": "Trending Stocks", "subtitle": "Ranked by a simple score from real volume spikes and recent price moves.", "classes": ["STOCK"], "preset": "trending"},
-    "dividends": {"title": "Dividend Stocks", "subtitle": "Stocks that paid cash dividends in the last 12 months, ranked by yield. Before tax; past payouts are not a promise.", "classes": ["STOCK"], "preset": "dividends", "default_sort": "dividend_yield_pct"},
-    "high_growth": {"title": "High-Growth Companies", "subtitle": "Stocks with strong reported profit growth. Needs loaded fundamentals.", "classes": ["STOCK"], "preset": "high_growth", "default_sort": "net_income_growth_yoy_pct"},
-    "value": {"title": "Value Stocks", "subtitle": "Stocks that pass simple valuation checks on reported data. Not investment advice.", "classes": ["STOCK"], "preset": "value", "default_sort": "pe", "default_order": "asc"},
-    "new_listings": {"title": "New Listings", "subtitle": "Stocks whose first stored daily bar is recent.", "classes": ["STOCK"], "preset": "new_listings"},
 }
 
 
@@ -148,7 +140,6 @@ def discover(db: Any, view: str = "stocks", filters: dict[str, Any] | None = Non
     rows, info = _decorate(db, rows, with_fundamentals=True)
     notes: list[str] = []
     preset = spec.get("preset")
-    today = info.get("as_of")
 
     if preset == "gainers":
         rows = [r for r in rows if r.get("change_pct") is not None]
@@ -158,31 +149,6 @@ def discover(db: Any, view: str = "stocks", filters: dict[str, Any] | None = Non
         for r in rows:
             r["trending_score"] = _trending_score(r)
         notes.append("Trending score = volume spike (z-score) x 1.6 + day move + 1-week move + 1 point if RSI is extreme (70+ or 30-). It is a ranking of real recent activity, not a forecast.")
-    elif preset == "dividends":
-        rows = [r for r in rows if r.get("dividend_yield_pct") is not None and r["dividend_yield_pct"] > 0]
-        notes.append("Dividend yield = cash dividends with ex-date in the last 12 months divided by the last close. It is before tax and is not a promise of future payouts.")
-    elif preset == "high_growth":
-        rows = [r for r in rows if r.get("growth_flag") is True]
-        notes.append("Rule: positive net income and (latest annual net income growth 15% or more, or 3-year net income CAGR 12% or more). Uses reported annual data from Yahoo Finance. Only stocks with loaded fundamentals can appear.")
-    elif preset == "value":
-        rows = [r for r in rows if r.get("value_flag") is True]
-        notes.append("Rule: 0 < P/E <= 25, 0 < P/B <= 4.0, and ROE >= 8% when ROE is available. Uses price x reported EPS/book value. Cheap-looking stocks can be cheap for a good reason; this is not advice. Only stocks with loaded fundamentals can appear.")
-    elif preset == "new_listings":
-        if today:
-            from datetime import date, timedelta
-
-            cutoff = (date.fromisoformat(today[:10]) - timedelta(days=180)).isoformat()
-            firsts = {r["instrument_id"]: r["first"] for r in db.query("SELECT instrument_id, MIN(open_time) AS first FROM candles WHERE timeframe='1d' GROUP BY instrument_id") if r.get("first")}
-            kept = []
-            for r in rows:
-                first = str(firsts.get(r["id"]) or "")[:10]
-                if first and first >= cutoff:
-                    r["first_bar_date"] = first
-                    kept.append(r)
-            rows = kept
-        notes.append("New listings are supported stocks whose first stored daily bar is within the last 180 days. This is not a full IPO calendar list.")
-        info["fundamentals_loaded"] = info.get("fundamentals_loaded", 0)
-
     q = str(f.get("q") or "").strip().lower()
     if q:
         rows = [r for r in rows if q in (str(r.get("symbol", "")) + " " + str(r.get("name", "")) + " " + str(r.get("sector", ""))).lower()]
@@ -205,8 +171,6 @@ def discover(db: Any, view: str = "stocks", filters: dict[str, Any] | None = Non
     total_before = len(rows)
     if preset == "trending":
         rows.sort(key=lambda r: -float(r.get("trending_score") or 0))
-    elif preset == "new_listings":
-        rows.sort(key=lambda r: (str(r.get("first_bar_date") or ""), r.get("symbol") or ""), reverse=True)
     sort_key = str(f.get("sort") or spec.get("default_sort") or ("market_cap" if key == "stocks" else "symbol"))
     getter = SORTS.get(sort_key, SORTS["symbol"])
     reverse = str(f.get("order") or spec.get("default_order") or "desc").lower() != "asc"
@@ -225,10 +189,8 @@ def discover(db: Any, view: str = "stocks", filters: dict[str, Any] | None = Non
 
     limit = max(1, min(int(f.get("limit") or 100), 1000))
     offset = max(0, int(f.get("offset") or 0))
-    if key in ("stocks", "etfs", "indices", "crypto"):
+    if key == "stocks":
         notes.append("Prices are stored end-of-day bars, not live intraday quotes. AI labels appear only for stocks already analysed by the shared scan; open any asset page for on-demand AI analysis.")
-    if key == "indices":
-        notes.append("Index levels are not tradeable directly in this app; use index funds or ETFs for exposure.")
     out_rows = rows[offset : offset + limit]
     sectors = sorted({r["sector"] for r in all_rows if r.get("sector") and r.get("asset_class") in classes and r.get("price") is not None})
     universe_total = sum(1 for r in all_rows if r.get("asset_class") in classes and r.get("price") is not None)
@@ -258,15 +220,11 @@ def coverage(db: Any) -> dict[str, Any]:
             counts[r["asset_class"]] += 1
     fund_loaded = db.query_one("SELECT COUNT(*) AS c FROM fundamentals")["c"]
     stock_total = counts["STOCK"]
-    mf = db.query_one("SELECT COUNT(*) AS c FROM mutual_funds")["c"]
-    ipos = db.query_one("SELECT COUNT(*) AS c FROM ipo_issues")["c"]
     candles = db.query_one("SELECT COUNT(*) AS c FROM candles WHERE source='YAHOO'")["c"]
     return {
         "instruments_with_prices": counts,
         "stock_universe": stock_total,
         "stocks_with_fundamentals": int(fund_loaded),
-        "mutual_funds": int(mf),
-        "ipos": int(ipos),
         "candles": int(candles),
         "note": "Coverage counts come from the local database right now. They are not claims about the whole Indian market.",
     }

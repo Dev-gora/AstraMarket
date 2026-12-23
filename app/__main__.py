@@ -14,7 +14,7 @@ from app.config import default_data_dir
 
 def info() -> str:
     return (
-        f"Financer {__version__}\n"
+        f"AstraMarket {__version__}\n"
         f"Data folder: {default_data_dir()}\n"
         "Paper trading only. No real orders."
     )

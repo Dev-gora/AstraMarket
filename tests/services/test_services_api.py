@@ -29,7 +29,7 @@ def test_api_security_headers_token_and_host_checks(client):
     # Static shell needs no token.
     r = client.get("/")
     assert r.status_code == 200
-    assert "Financer" in r.text
+    assert "AstraMarket" in r.text
     csp = r.headers["content-security-policy"]
     assert "default-src 'self'" in csp and "unsafe-inline" not in csp
     assert r.headers["x-content-type-options"] == "nosniff"
@@ -195,7 +195,7 @@ def test_risk_calculator_endpoint_matches_engine_and_saves_nothing(client):
 
 def test_paper_api_flow_idempotency_and_reset(client):
     accounts = client.get("/api/paper/accounts").json()["accounts"]
-    assert {a["currency"] for a in accounts} == {"INR", "USDT"}
+    assert {a["currency"] for a in accounts} == {"INR"}
     assert all(a["paper_only"] for a in accounts)
     client.post("/api/demo/load", json={})
     insts = client.get("/api/instruments").json()["instruments"]
