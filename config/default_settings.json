@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "app": {
+    "name": "Financer",
+    "mode": "BEGINNER",
+    "paper_only": true
+  },
+  "horizons": {
+    "stock": {"swing_days": 10, "medium_days": 40},
+    "crypto": {"short_days": 5, "medium_days": 14, "long_days": 45}
+  },
+  "risk": {
+    "capital_inr": "100000",
+    "capital_usdt": "1000",
+    "risk_per_trade_pct": "0.5",
+    "include_costs_in_budget": false,
+    "single_stock_cap_pct": "20",
+    "single_crypto_cap_pct": "10",
+    "crypto_total_cap_pct": "25",
+    "sector_cap_pct": "30",
+    "heat_cap_pct": "6",
+    "max_positions": 10,
+    "max_acceptable_drawdown_pct": "10",
+    "stock_max_stop_pct": "8",
+    "crypto_max_stop_pct": "10"
+  },
+  "costs": {
+    "stock_preset": "india_equity_delivery_v1",
+    "crypto_preset": "coindcx_spot_v1"
+  },
+  "data": {
+    "starter_download_years": 1,
+    "yahoo_enabled": false,
+    "google_news_enabled": false,
+    "allow_live_network": false
+  },
+  "validation": {
+    "min_outcomes_for_probability": 30,
+    "min_outcomes_for_track_record": 30
+  }
+}

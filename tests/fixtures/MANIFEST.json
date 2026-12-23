@@ -1,0 +1,12 @@
+{
+  "format": "financer-fixture-manifest-v1",
+  "algorithm": "sha256",
+  "note": "Synthetic test fixtures only. No licensed or real market data.",
+  "created_at": "2026-12-18T21:33:24+00:00",
+  "files": {
+    "base/base300.csv": {
+      "sha256": "37e7fe40005fba6508054c377090fd95a3c736845e171f9fe2d859af7a30eda9",
+      "size": 13826
+    }
+  }
+}

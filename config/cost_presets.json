@@ -1,0 +1,30 @@
+{
+  "india_equity_delivery_v1": {
+    "name": "india_equity_delivery_v1",
+    "version": "v1",
+    "market": "IN_STOCK",
+    "currency": "INR",
+    "note": "Default discount-broker delivery preset. Verify current rates before relying on it.",
+    "brokerage_pct": "0",
+    "brokerage_cap": "20",
+    "stt_pct": "0.1",
+    "exchange_pct": "0.00297",
+    "sebi_pct": "0.0001",
+    "stamp_buy_pct": "0.015",
+    "gst_pct": "18",
+    "dp_charge": "13.50",
+    "dp_gst_pct": "18",
+    "include_dp": true,
+    "slippage_bps": "5"
+  },
+  "coindcx_spot_v1": {
+    "name": "coindcx_spot_v1",
+    "version": "v1",
+    "market": "CRYPTO",
+    "currency": "USDT",
+    "note": "Default CoinDCX spot preset. Fee tiers vary. Verify current rates.",
+    "fee_pct": "0.1",
+    "tds_sell_pct": "1",
+    "slippage_bps": "10"
+  }
+}

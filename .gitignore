@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+backups/
+logs/
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+.import_linter_cache/
