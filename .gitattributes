@@ -1,0 +1,3 @@
+# Test fixtures are hashed by the fixture manifest. Keep their bytes exact so
+# Git on Windows does not convert LF to CRLF on checkout.
+tests/fixtures/** -text
