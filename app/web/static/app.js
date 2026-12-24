@@ -104,6 +104,7 @@
   // ------------------------------------------------------------------ navigation
   const NAV = [
     { group: "AstraMarket", items: [
+      ["live", "Live", "Live"],
       ["today", "Today", "Today"],
       ["stocks", "Stocks", "Stocks"],
       ["intraday", "Intraday and F&O", "F&O"],
@@ -1674,6 +1675,11 @@
     return viewModels();
   }
 
+  function viewLive() {
+    if (window.AstraLive) { window.AstraLive.mount(setView); return; }
+    setView('<div class="card"><h2>Live screen not loaded</h2><p class="small muted">The file live.js did not load. Reload the app.</p></div>');
+  }
+
   // ------------------------------------------------------------------ router
   const REDIRECTS = {
     dashboard: "today", markets: "today", movers: "today", sectors: "today", lab: "today", news: "today", ai: "today",
@@ -1682,7 +1688,7 @@
     coverage: "settings/advanced/data",
   };
   async function route() {
-    const raw = (location.hash || "#/today").slice(2);
+    const raw = (location.hash || "#/live").slice(2);
     const qIdx = raw.indexOf("?");
     const pathPart = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
     const query = qIdx >= 0 ? raw.slice(qIdx + 1) : "";
@@ -1691,11 +1697,12 @@
       return;
     }
     const parts = pathPart.split("/").filter(Boolean);
-    const name = parts[0] || "today";
+    const name = parts[0] || "live";
     const param = parts[1] ? decodeURIComponent(parts[1]) : "";
     const sub = parts[2] ? decodeURIComponent(parts[2]) : "";
     renderNav(name === "asset" ? "" : name === "pick" ? "today" : name);
     const map = {
+      live: () => viewLive(),
       today: () => (param === "picks" ? viewPicks(query) : viewToday()),
       stocks: () => {
         if (param === "screener") return viewScreener(query);

@@ -22,6 +22,7 @@ from .core import picks as picks_core
 from .core.models import iso, utcnow
 from .core.paper import PaperError
 from .adapters.data import providers as providers_adapter
+from .live import service as live_service
 from .services import (
     backup_service,
     explain_service,
@@ -146,6 +147,22 @@ class ReplayRequest(BaseModel):
 class NewsRefreshRequest(BaseModel):
     instrument_id: str
     limit: int = 8
+
+
+class LiveKeysRequest(BaseModel):
+    broker: str = "angel"
+    api_key: str | None = Field(default=None, max_length=400)
+    client_code: str | None = Field(default=None, max_length=80)
+    mpin: str | None = Field(default=None, max_length=40)
+    totp_secret: str | None = Field(default=None, max_length=200)
+
+
+class LiveModeRequest(BaseModel):
+    mode: str = "free"
+
+
+class LiveForgetRequest(BaseModel):
+    broker: str | None = None
 
 
 def _err(status: int, code: str, message: str) -> JSONResponse:
@@ -699,6 +716,48 @@ def create_app(
             raise ApiError(404, "PICK_NOT_FOUND", "This stock pick was not found")
         return item
 
+    # ------------------------------------------------------------------ live screen (market data only, paper only)
+    @app.get("/api/live/snapshot", dependencies=[Depends(require_token)])
+    async def live_snapshot(request: Request) -> dict[str, Any]:
+        return live_service.snapshot(request.app.state.settings, db(request))
+
+    @app.get("/api/live/chart", dependencies=[Depends(require_token)])
+    async def live_chart(sym: str = "NIFTY", tf: str = "5m", date: str | None = None, m: int | None = None) -> dict[str, Any]:
+        return live_service.chart(sym, tf, date, m)
+
+    @app.get("/api/live/replay/dates", dependencies=[Depends(require_token)])
+    async def live_replay_dates() -> dict[str, Any]:
+        return live_service.replay_dates()
+
+    @app.get("/api/live/replay", dependencies=[Depends(require_token)])
+    async def live_replay(request: Request, date: str = "", m: int = 375) -> dict[str, Any]:
+        try:
+            return live_service.replay_frame(date, m, request.app.state.settings, db(request))
+        except ValueError as exc:
+            raise ApiError(400, "BAD_REPLAY", str(exc)) from exc
+
+    @app.get("/api/live/source", dependencies=[Depends(require_token)])
+    async def live_source() -> dict[str, Any]:
+        return live_service.source_status()
+
+    @app.post("/api/live/keys", dependencies=[Depends(require_token)])
+    async def live_keys(body: LiveKeysRequest) -> dict[str, Any]:
+        try:
+            return live_service.save_keys({k: v for k, v in body.model_dump().items() if v is not None})
+        except ValueError as exc:
+            raise ApiError(400, "LIVE_KEYS", str(exc)) from exc
+
+    @app.post("/api/live/mode", dependencies=[Depends(require_token)])
+    async def live_mode(body: LiveModeRequest) -> dict[str, Any]:
+        try:
+            return live_service.set_mode(body.mode)
+        except ValueError as exc:
+            raise ApiError(400, "LIVE_MODE", str(exc)) from exc
+
+    @app.post("/api/live/forget", dependencies=[Depends(require_token)])
+    async def live_forget(body: LiveForgetRequest | None = None) -> dict[str, Any]:
+        return live_service.forget_keys(body.broker if body else None)
+
     # ------------------------------------------------------------------ backup and privacy
     @app.post("/api/backup/export", dependencies=[Depends(require_token)])
     async def backup_export(request: Request) -> dict[str, Any]:
@@ -729,6 +788,7 @@ def main() -> None:
     app = create_app(settings=settings)
     data_dir = Path(app.state.db_path).parent
     log_path = setup_logging(data_dir)
+    live_service.start_background(log=lambda message: print(f"[live] {message}", flush=True))
     print(f"AstraMarket {__version__} is starting (paper trading only).")
     print(f"Open this address in your browser: http://127.0.0.1:{port}/?token={app.state.token}")
     print(f"Data folder: {data_dir}")

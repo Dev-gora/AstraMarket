@@ -1,7 +1,8 @@
 # AstraMarket
 
 A local-first research and paper-trading app for Indian stocks, made for beginners.
-It runs on your own computer. It has **no real order placement and no broker connection**.
+It runs on your own computer. It has **no real order placement**. An optional Angel One
+market-data login reads live prices only; it cannot place an order.
 
 **All trading is simulated.** AstraMarket is a learning tool, not investment advice.
 Forecasts can be wrong. A stop-loss is a plan, not a promise: a price gap can make a loss bigger.
@@ -78,13 +79,14 @@ python scripts/refresh_picks.py
 
 ## What is in the app
 
-The left menu has five items:
+The left menu has these items:
 
 | Menu item | What it does |
 |---|---|
+| **Live** (home) | The live intraday screen. Market open or closed, data source, LIVE / DELAYED / REPLAY, last update time. Buy ideas and Sell / avoid ideas, most traded now, sector strength, the full F&O stock board, the idea log. Click a stock for 5-minute candles with order blocks, VWAP and the idea lines. Replay mode plays a saved session while the market is closed |
 | **Today** | Market now: NIFTY 50 level and market state, top gainers and losers, most traded stocks, unusual volume, leading and lagging sectors, saved AI views, AI stock picks, your portfolio summary, watchlist, model status and latest news |
 | **Stocks** | All Indian stocks with stored prices and filters. Tabs: All stocks, Screener, Compare, Watchlists, Track record |
-| **Intraday and F&O** | Watching and paper-practice area for intraday and F&O. Clear risk warning and no option-buying tips. Intraday charts come in Phase 3; today it explains what is next |
+| **Intraday and F&O** | Watching and paper-practice area for intraday and F&O. Clear risk warning and no option-buying tips. The live charts are on the Live screen |
 | **My Portfolio** | Add your holdings and cash. See value, profit and loss, weights, sector mix, risk flags, holding actions (hold, reduce, exit) and cash ideas |
 | **Learn and Practice** | Short guide, paper trading with virtual cash (buy, sell, stop-loss, target), and the track record of earlier ideas |
 
@@ -96,7 +98,7 @@ Click any stock to open its page: price, day change, OHLC, volume, 52-week range
 1M to Max ranges, AI view with explanation, forecasts and scenarios, indicators,
 **Ask AI (10 questions)**, fundamentals, valuation ratios, annual and quarterly statements,
 corporate actions, peer comparison, news and tone, related stocks and sector snapshot.
-Charts use stored daily bars only. Intraday timeframes are not loaded yet.
+Charts on stock pages use stored daily bars. Intraday 5-minute charts are on the Live screen.
 
 Global search (top bar) covers stocks, indices, sectors and app pages.
 
@@ -111,6 +113,33 @@ Global search (top bar) covers stocks, indices, sectors and app pages.
   file `financer.db`, environment variable `FINANCER_DATA_DIR`, backup format id) were kept
   so existing local data keeps working.
 
+## Live screen (the home page)
+
+- The Live screen gets 5-minute and daily bars from the free Yahoo public feed and the NSE F&O
+  list. It reads prices only. No real orders can be placed from it.
+- To get live ticks, open **Live data source** at the bottom of the Live screen, add your Angel One
+  API key, client code, MPIN and TOTP secret, and press **Test and save keys**. The app makes one
+  login to check the keys, then saves them on this computer. It never shows them again.
+- **Replay** plays a saved session minute by minute while the market is closed. A fresh clone
+  has a small bundled sample of real sessions, so Replay works offline. Run
+  `python scripts/fetch_replay_bars.py` on a trading day evening to save more sessions.
+- Money rules on the Live screen:
+  - Ideas need signal quality 55 or more out of 100 and reward-to-risk 1.5 or more **after** costs.
+  - No new intraday entries after 2:45 PM IST. Open ideas get a notice to close before the
+    broker square-off at about 3:15 PM.
+  - The daily loss limit is 2% of your capital. When the paper idea log loses that much in a day,
+    no new ideas show.
+  - Every idea is marked **PRACTICE ONLY**. The rule is new and is not tested with real trades.
+  - Every live idea and its result is saved in `live/ideas.json`. Replay ideas are not saved.
+  - If the feed is old (more than 45 seconds), slow or failed, or the market is closed, new ideas
+    are hidden and the screen says why.
+- Buying / selling pressure is an **estimate** from the split of 5-minute volume on rising and
+  falling bars. It is never a count of buyers or sellers.
+
+The live engine is ported from [Market Lab](https://github.com/heysanjeevv/market-lab) under the
+MIT License. The licence notice is kept in `app/live/LICENSE_market-lab.txt` and at the top of each
+ported file. Layout, colours and all text on the screen are AstraMarket's own.
+
 ## Data sources and limits
 
 | Data | Source | Notes |
@@ -120,8 +149,12 @@ Global search (top bar) covers stocks, indices, sectors and app pages.
 | Fundamentals | Yahoo Finance fundamentals-timeseries | Reported statements; missing items stay empty |
 | News headlines | Google News RSS | Title, source, date and link; rough keyword tone |
 | Corporate actions | Yahoo chart events | Dividends and splits as stored |
+| Live prices (default) | Yahoo Finance + NSE public data | Free feed, labelled **DELAYED**: a few seconds behind NSE, updates every 4 to 12 seconds |
+| Live ticks (optional) | Angel One SmartAPI market data | You add your own keys on the Live screen. They stay on this computer (file `settings.json`, owner-only). Labelled **LIVE** only after a real tick arrives |
+| Replay bars | Bundled sample (real Yahoo 5-minute bars, 4 sessions) and your saved bars | Labelled **REPLAY**. No network needed |
 
-Every price is **end of day** unless a page says LIVE. A data quality check runs at insert
+Every price on the stock pages is **end of day**. The Live screen labels its prices **LIVE**
+(own Angel One ticks), **DELAYED** (free public feed) or **REPLAY** (saved bars). A data quality check runs at insert
 time. Source status is shown in Settings and Data Sources.
 
 ## AI view, models and honesty rules
@@ -152,10 +185,13 @@ app/
                Google News, guarded HTTP client, providers)
   services/    scan, paper, risk, backup, demo, market_data, news, model, ai, replay,
                profile, screener, fundamentals, explore, search, explain, picks
-  web/         index.html, static/app.js (single-page app), static/styles.css
+  live/        Live screen engine ported from Market Lab (MIT, see app/live/LICENSE_market-lab.txt):
+               feed, market, smc, structure, replay, brokers, prices, ideas, service, sample/
+  web/         index.html, static/app.js (single-page app), static/live.js, static/styles.css
   main.py      local FastAPI server and API endpoints
 scripts/       install/run helpers, dev_check, fixture_manifest, update_data,
-               refresh_research_data, refresh_news, train_models, replay, refresh_picks
+               refresh_research_data, refresh_news, train_models, replay, refresh_picks,
+               fetch_replay_bars
 config/        default_settings.json, cost_presets.json, settings.sample.json (no secrets)
 docs/          short notes: architecture, data limits, rules and risk
 tests/         synthetic fixtures only, no network

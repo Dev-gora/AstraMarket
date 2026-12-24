@@ -31,7 +31,7 @@ def test_index_and_health_use_the_new_name() -> None:
 def test_navigation_has_five_main_items() -> None:
     js = (ROOT / "app" / "web" / "static" / "app.js").read_text(encoding="utf-8")
     nav_block = js[js.index("const NAV = [") : js.index("function renderNav")]
-    for label in ("Today", "Stocks", "Intraday and F&O", "My Portfolio", "Learn and Practice"):
+    for label in ("Live", "Today", "Stocks", "Intraday and F&O", "My Portfolio", "Learn and Practice"):
         assert f'"{label}"' in nav_block, label
     for gone in ("Mutual Funds", "Cryptocurrency", "IPO & New Listings", "ETFs", "Dividend Stocks", "Value Stocks", "High-Growth Companies"):
         assert f'"{gone}"' not in nav_block, gone

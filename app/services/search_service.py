@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 PAGES: list[dict[str, str]] = [
+    {"label": "Live", "keywords": "live intraday now home ideas market open most traded f&o board replay", "href": "#/live"},
     {"label": "Today", "keywords": "today market now home dashboard movers sectors", "href": "#/today"},
     {"label": "AI Stock Picks", "keywords": "picks recommendations buy watch avoid ai stock picks", "href": "#/today/picks"},
     {"label": "Stocks", "keywords": "stocks all stocks nse companies explorer", "href": "#/stocks"},
@@ -118,6 +119,7 @@ def suggestions(db: Any) -> dict[str, Any]:
     except Exception:
         inst = []
     quick = [
+        {"label": "Live", "href": "#/live"},
         {"label": "Today", "href": "#/today"},
         {"label": "AI Stock Picks", "href": "#/today/picks"},
         {"label": "Stocks", "href": "#/stocks"},
