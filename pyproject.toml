@@ -58,6 +58,10 @@ target-version = "py311"
 select = ["E", "F", "W"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# Market Lab code ported as-is (app/lab); see app/lab/LICENSE_market-lab.txt
+"app/lab/**/*.py" = ["E401", "E402", "E701", "E702", "E731", "E741", "F401", "F841"]
+
 [tool.importlinter]
 root_packages = ["app"]
 

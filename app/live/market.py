@@ -28,6 +28,9 @@ def data_dir() -> Path:
     return default_data_dir() / "live"
 
 
+DATA = data_dir().parent / "lab"      # research, swing and sector files (same data folder as live/)
+
+
 def get(url: str, timeout: int = 20) -> bytes:
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
